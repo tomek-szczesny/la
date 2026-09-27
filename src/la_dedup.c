@@ -13,7 +13,6 @@ int main(void) {
     float cut_distance = calculate_cut_distance(lines, count);
     fprintf(stderr, "[la_dedup] Total cut distance: %.2f\n", cut_distance);
 
-    remove_zero_lines(&lines, &count);
     deduplicate_lines(&lines, &count);
 
 

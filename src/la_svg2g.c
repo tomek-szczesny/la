@@ -325,6 +325,12 @@ int main(int argc, char *argv[]) {
         lines[i].s = s;
         lines[i].f = f;
     }
+
+    // Unlike the gcode parser, this front end builds its lines from vector
+    // geometry, where degenerate input (zero-width rects, a set_pos to the
+    // current point) yields zero-length entries that would export as cuts.
+    remove_zero_lines(&lines, &lines_count);
+
     flip_lines_v(lines, lines_count);
     export_gcode(lines, lines_count);
     free(lines);

@@ -22,7 +22,6 @@ static cairo_status_t write_to_stdout(void *closure, const unsigned char *data, 
 int main(int argc, char *argv[]) {
     int count = 0;
     Line *lines = parse_gcode_file(&count);
-    remove_zero_lines(&lines, &count);
     
     if (!lines) {
         fprintf(stderr, "[la_g2vec] Failed to parse gcode file\n");

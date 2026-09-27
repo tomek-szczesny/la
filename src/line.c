@@ -311,6 +311,11 @@ float calculate_cut_distance(Line *lines, int count) {
 }
 
 Line bounding_box(Line *lines, int count) {
+    if (count <= 0) {
+        Line empty = {0, 0, 0, 0, 0, 0};
+        return empty;
+    }
+
     Line bbox = {lines[0].x0, lines[0].y0, lines[0].x0, lines[0].y0, 0, 0};
     
     for (int i = 0; i < count; i++) {
