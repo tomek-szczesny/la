@@ -21,7 +21,7 @@ typedef struct {
     void *user_data;/* Pointer for user data (e.g., recursion context) */
 } Solution;
 
-inline int feq(float f1, float f2) {
+static inline int feq(float f1, float f2) {
     float diff = f1 - f2;
     if (diff < 0) diff = -diff;
     return diff < 1e-3;

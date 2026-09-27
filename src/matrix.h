@@ -15,7 +15,7 @@ typedef struct {
     double a, b, c, d, e, f;
 } Matrix;
 
-inline Matrix matrix_multiply(Matrix a, Matrix b) {
+static inline Matrix matrix_multiply(Matrix a, Matrix b) {
     return (Matrix){
         a.a * b.a + a.b * b.c,
         a.a * b.b + a.b * b.d,
@@ -27,23 +27,23 @@ inline Matrix matrix_multiply(Matrix a, Matrix b) {
 }
 
 // Identity matrix
-inline Matrix matrix_identity() {
+static inline Matrix matrix_identity() {
     return (Matrix){1, 0, 0, 1, 0, 0};
 }
 
 // Transform: translate(x, y)
-inline Matrix transform_translate(double tx, double ty) {
+static inline Matrix transform_translate(double tx, double ty) {
     return (Matrix){1, 0, 0, 1, tx, ty};
 }
 
 // Transform: scale(x [, y])
-inline Matrix transform_scale(double sx, double sy) {
+static inline Matrix transform_scale(double sx, double sy) {
     return (Matrix){sx, 0, 0, sy, 0, 0};
 }
 
 // Transform: rotate(angle [, cx, cy])
 // angle in degrees
-inline Matrix transform_rotate(double angle, double cx, double cy) {
+static inline Matrix transform_rotate(double angle, double cx, double cy) {
     double rad = angle * M_PI / 180.0;
     double cos_a = cos(rad);
     double sin_a = sin(rad);
@@ -62,19 +62,19 @@ inline Matrix transform_rotate(double angle, double cx, double cy) {
 }
 
 // Transform: skewX(angle)
-inline Matrix transform_skewX(double angle) {
+static inline Matrix transform_skewX(double angle) {
     double rad = angle * M_PI / 180.0;
     return (Matrix){1, 0, tan(rad), 1, 0, 0};
 }
 
 // Transform: skewY(angle)
-inline Matrix transform_skewY(double angle) {
+static inline Matrix transform_skewY(double angle) {
     double rad = angle * M_PI / 180.0;
     return (Matrix){1, tan(rad), 0, 1, 0, 0};
 }
 
 // Transform: matrix(a, b, c, d, e, f)
-inline Matrix transform_matrix(double a, double b, double c, double d, double e, double f) {
+static inline Matrix transform_matrix(double a, double b, double c, double d, double e, double f) {
     return (Matrix){a, b, c, d, e, f};
 }
 
