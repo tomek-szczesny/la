@@ -138,6 +138,42 @@ int are_collinear(Line *line1, Line *line2) {
     return fabs(cross1) < epsilon && fabs(cross2) < epsilon;
 }
 
+static double orient(double px, double py, double qx, double qy, double rx, double ry) {
+    return (qx - px) * (ry - py) - (qy - py) * (rx - px);
+}
+
+static int on_segment(double px, double py, double qx, double qy, double rx, double ry) {
+    return rx <= fmax(px, qx) + 1e-7 && rx >= fmin(px, qx) - 1e-7 &&
+           ry <= fmax(py, qy) + 1e-7 && ry >= fmin(py, qy) - 1e-7;
+}
+
+// Returns 1 if segments a and b share at least one point
+int check_intersection(Line *a, Line *b) {
+    double ax1 = a->x0, ay1 = a->y0, ax2 = a->x1, ay2 = a->y1;
+    double bx1 = b->x0, by1 = b->y0, bx2 = b->x1, by2 = b->y1;
+
+    if (fmin(ax1, ax2) > fmax(bx1, bx2) + 1e-7) return 0;
+    if (fmin(bx1, bx2) > fmax(ax1, ax2) + 1e-7) return 0;
+    if (fmin(ay1, ay2) > fmax(by1, by2) + 1e-7) return 0;
+    if (fmin(by1, by2) > fmax(ay1, ay2) + 1e-7) return 0;
+
+    double d1 = orient(ax1, ay1, ax2, ay2, bx1, by1);
+    double d2 = orient(ax1, ay1, ax2, ay2, bx2, by2);
+    double d3 = orient(bx1, by1, bx2, by2, ax1, ay1);
+    double d4 = orient(bx1, by1, bx2, by2, ax2, ay2);
+
+    if (((d1 > 1e-7 && d2 < -1e-7) || (d1 < -1e-7 && d2 > 1e-7)) &&
+        ((d3 > 1e-7 && d4 < -1e-7) || (d3 < -1e-7 && d4 > 1e-7)))
+        return 1;
+
+    if (fabs(d1) <= 1e-7 && on_segment(ax1, ay1, ax2, ay2, bx1, by1)) return 1;
+    if (fabs(d2) <= 1e-7 && on_segment(ax1, ay1, ax2, ay2, bx2, by2)) return 1;
+    if (fabs(d3) <= 1e-7 && on_segment(bx1, by1, bx2, by2, ax1, ay1)) return 1;
+    if (fabs(d4) <= 1e-7 && on_segment(bx1, by1, bx2, by2, ax2, ay2)) return 1;
+
+    return 0;
+}
+
 // Project point onto line direction, returns parameter t
 float project_point(Line *line, float px, float py) {
     float dx = line->x1 - line->x0;
@@ -335,4 +371,23 @@ void flip_lines_v(Line *lines, int count) {
     
     Matrix m = {1, 0, 0, -1, 0, 2*cy};
     transform_lines(lines, count, m);
+}
+
+void merge_lines(Line **dest, int *dest_count, Line *src, int src_count) {
+    if (!src || src_count <= 0) {
+        free(src);
+        return;
+    }
+
+    Line *new_arr = realloc(*dest, (*dest_count + src_count) * sizeof(Line));
+    if (!new_arr) {
+        fprintf(stderr, "Memory allocation failed\n");
+        free(src);
+        return;
+    }
+
+    memcpy(new_arr + *dest_count, src, src_count * sizeof(Line));
+    *dest = new_arr;
+    *dest_count += src_count;
+    free(src);
 }

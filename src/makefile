@@ -16,7 +16,7 @@ BINPREFIX = $(PREFIX)/bin
 obj = $(addprefix $(OBJDIR)/, $(1:=.o))
 
 # Executables (files starting with la_)
-EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_pos la_rot la_strip la_svg2g
+EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_panel la_pos la_rot la_strip la_svg2g
 EXEC_TARGETS = $(addprefix $(BINDIR)/, $(EXECS))
 
 # Phony targets
@@ -62,6 +62,9 @@ $(BINDIR)/la_g2svg: $(call obj, la_g2svg gcode line plot util)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -lcairo -o $@
 
 $(BINDIR)/la_opt: $(call obj, la_opt gcode line chains)
+	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BINDIR)/la_panel: $(call obj, la_panel gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BINDIR)/la_pos: $(call obj, la_pos gcode line util)

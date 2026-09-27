@@ -51,4 +51,8 @@ void rotate_lines(Line *lines, int count, float angle_deg);
     
 void flip_lines_v(Line *lines, int count);
 
+int check_intersection(Line *a, Line *b);
+
+void merge_lines(Line **dest, int *dest_count, Line *src, int src_count);
+
 #endif
