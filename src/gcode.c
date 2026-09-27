@@ -60,6 +60,23 @@ gcode_token gcode_get_token(void) {
     return token;
 }
 
+// Close the line opened by G1. Zero-length moves carry no cut and are
+// discarded, which also covers coordinate-less G1 commands such as "G1 S0".
+// Must be called before any word that ends the open line, so that a later
+// S/F/X/Y cannot modify a line that is already complete.
+static void commit_open_line(Line *lines, int *count, int *open) {
+    if (!*open) return;
+
+    Line *line = &lines[*count - 1];
+    float dx = line->x1 - line->x0;
+    float dy = line->y1 - line->y0;
+
+    if (sqrtf(dx * dx + dy * dy) <= 1e-4f) {
+        (*count)--;
+    }
+    *open = 0;
+}
+
 Line* parse_gcode_file(int *out_count) {
     Line *lines = malloc(sizeof(Line) * 1024);  // Initial capacity
     int capacity = 1024;
@@ -69,13 +86,14 @@ Line* parse_gcode_file(int *out_count) {
     float current_x = 0.0f, current_y = 0.0f;
     float feed_rate = 0.0f, power = 0.0f;
     int absolute_mode = 1;  // G90 = absolute, G91 = relative
-    int last_was_g1 = 0;    // Track if last G-code was G1
+    int open = 0;           // 1 while lines[count-1] still accepts modifiers
     
     while (1) {
         token = gcode_get_token();
         
         if (token.c == 0) {
             // EOF reached
+            commit_open_line(lines, &count, &open);
             break;
         }
         
@@ -85,11 +103,13 @@ Line* parse_gcode_file(int *out_count) {
                 switch (token.i) {
                     case 0:
                         // G0 - rapid move (no cutting)
-                        last_was_g1 = 0;
+                        commit_open_line(lines, &count, &open);
                         break;
                     
                     case 1: {
                         // G1 - linear move (cutting)
+                        commit_open_line(lines, &count, &open);
+                        
                         if (count >= capacity) {
                             capacity *= 2;
                             lines = realloc(lines, sizeof(Line) * capacity);
@@ -103,22 +123,26 @@ Line* parse_gcode_file(int *out_count) {
                         lines[count].f = feed_rate;
                         
                         count++;
-                        last_was_g1 = 1;
+                        open = 1;
                         break;
                     }
                     
                     case 90:
                         // G90 - absolute positioning
+                        commit_open_line(lines, &count, &open);
                         absolute_mode = 1;
                         break;
                     
                     case 91:
                         // G91 - relative positioning
+                        commit_open_line(lines, &count, &open);
                         absolute_mode = 0;
                         break;
                     
                     default:
-                        // Ignore unknown G-codes
+                        // Any other G-code (G2/G3 arcs, G4 dwell, ...)
+                        // ends the open line but is otherwise ignored
+                        commit_open_line(lines, &count, &open);
                         break;
                 }
                 break;
@@ -132,8 +156,8 @@ Line* parse_gcode_file(int *out_count) {
                     current_x += token.f;
                 }
                 
-                // Update last line's end point only if last G-code was G1
-                if (last_was_g1 && count > 0) {
+                // Update the open line's end point
+                if (open) {
                     lines[count - 1].x1 = current_x;
                 }
                 break;
@@ -147,8 +171,8 @@ Line* parse_gcode_file(int *out_count) {
                     current_y += token.f;
                 }
                 
-                // Update last line's end point only if last G-code was G1
-                if (last_was_g1 && count > 0) {
+                // Update the open line's end point
+                if (open) {
                     lines[count - 1].y1 = current_y;
                 }
                 break;
@@ -158,8 +182,8 @@ Line* parse_gcode_file(int *out_count) {
                 // Power/laser strength
                 power = token.f;
                 
-                // Update last line's power only if last G-code was G1
-                if (last_was_g1 && count > 0) {
+                // Update the open line's power
+                if (open) {
                     lines[count - 1].s = power;
                 }
                 break;
@@ -169,15 +193,17 @@ Line* parse_gcode_file(int *out_count) {
                 // Feed rate
                 feed_rate = token.f;
                 
-                // Update last line's feed rate only if last G-code was G1
-                if (last_was_g1 && count > 0) {
+                // Update the open line's feed rate
+                if (open) {
                     lines[count - 1].f = feed_rate;
                 }
                 break;
             }
             
             default:
-                // Ignore unknown parameters
+                // Any other word (M-codes, T-codes, ...) ends the open
+                // line, so that later S/F values cannot alter it
+                commit_open_line(lines, &count, &open);
                 break;
         }
     }
