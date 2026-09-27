@@ -49,7 +49,7 @@ $(OBJDIR)/la_g2svg.o: la_g2vec.c
 $(BINDIR)/la_bounds: $(call obj, la_bounds gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
-$(BINDIR)/la_dedup: $(call obj, la_dedup gcode line)
+$(BINDIR)/la_dedup: $(call obj, la_dedup gcode line overlap)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BINDIR)/la_dup: $(call obj, la_dup gcode line util)

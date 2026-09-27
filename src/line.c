@@ -103,41 +103,6 @@ void print_line(Line *line, int index) {
             index, line->x0, line->y0, line->x1, line->y1, line->s, line->f);
 }
 
-int are_collinear(Line *line1, Line *line2) {
-    // Vector from line1.start to line1.end
-    double dx1 = (double)line1->x1 - (double)line1->x0;
-    double dy1 = (double)line1->y1 - (double)line1->y0;
-
-    // Vector from line1.start to line2.start
-    double dx2 = (double)line2->x0 - (double)line1->x0;
-    double dy2 = (double)line2->y0 - (double)line1->y0;
-
-    // Cross product should be ~0
-    double cross1 = dx1 * dy2 - dy1 * dx2;
-
-    // Vector from line1.start to line2.end
-    double dx3 = (double)line2->x1 - (double)line1->x0;
-    double dy3 = (double)line2->y1 - (double)line1->y0;
-
-    // Cross product should be ~0
-    double cross2 = dx1 * dy3 - dy1 * dx3;
-
-    // Use small epsilon for floating point comparison
-    double epsilon = 1e-10;
-
-    /*
-    // DEBUG
-    if (fabs(cross1) < epsilon && fabs(cross2) < epsilon) {
-        fprintf(stderr, "Collinearity detected:\n");
-        print_line(line1, 1);
-        print_line(line2, 2);
-    }
-    // END DEBUG
-    */
-
-    return fabs(cross1) < epsilon && fabs(cross2) < epsilon;
-}
-
 static double orient(double px, double py, double qx, double qy, double rx, double ry) {
     return (qx - px) * (ry - py) - (qy - py) * (rx - px);
 }
@@ -188,91 +153,6 @@ float project_point(Line *line, float px, float py) {
     float dpx = px - line->x0;
     float dpy = py - line->y0;
     return (dpx * dx + dpy * dy) / len_sq;
-}
-
-// Returns: -1 = no overlap, 0 = line2 embedded in line1,
-//          1 = line1 embedded in line2, 2 = partial overlap
-int check_overlap(Line *line1, Line *line2) {
-    float t2_start = project_point(line1, line2->x0, line2->y0);
-    float t2_end = project_point(line1, line2->x1, line2->y1);
-
-    // Ensure t2_start <= t2_end
-    if (t2_start > t2_end) {
-        float temp = t2_start;
-        t2_start = t2_end;
-        t2_end = temp;
-    }
-
-    // No overlap if completely outside [0,1]
-    if (t2_end < -1e-7 || t2_start > 1 + 1e-7) return -1;
-
-    // line2 embedded in line1
-    if (t2_start > -1e-7 && t2_end < 1 + 1e-7) return 0;
-
-    // line1 embedded in line2
-    if (t2_start < -1e-7 && t2_end > 1 + 1e-7) return 1;
-
-    // Partial overlap
-    return 2;
-}
-
-void remove_overlapping_lines(Line **lines, int *count) {
-    int i = 0;
-
-    while (i < *count) {
-        int j = i + 1;
-        int removed_any = 0;
-
-        while (j < *count) {
-            if (!are_collinear(&(*lines)[i], &(*lines)[j])) {
-                j++;
-                continue;
-            }
-
-            int overlap = check_overlap(&(*lines)[i], &(*lines)[j]);
-
-            if (overlap == -1) {
-                // No overlap, move to next
-                j++;
-            } else if (overlap == 0) {
-                // line[j] embedded in line[i], remove j
-                //fprintf(stderr, "Line %d embedded in line %d, removing\n", j, i);
-                memmove(&(*lines)[j], &(*lines)[j+1],
-                        (*count - j - 1) * sizeof(Line));
-                (*count)--;
-                removed_any = 1;
-            } else if (overlap == 1) {
-                // line[i] embedded in line[j], remove i and restart
-                //fprintf(stderr, "Line %d embedded in line %d, removing\n", i, j);
-                memmove(&(*lines)[i], &(*lines)[i+1],
-                        (*count - i - 1) * sizeof(Line));
-                (*count)--;
-                removed_any = 1;
-                break;
-            } else if (overlap == 2) {
-                // Partial overlap - merge into line[i]
-                //fprintf(stderr, "Lines %d and %d partially overlap, merging\n", i, j);
-                float t_j_start = project_point(&(*lines)[i], (*lines)[j].x0, (*lines)[j].y0);
-                float t_j_end = project_point(&(*lines)[i], (*lines)[j].x1, (*lines)[j].y1);
-
-                float t_min = fminf(0, fminf(t_j_start, t_j_end));
-                float t_max = fmaxf(1, fmaxf(t_j_start, t_j_end));
-
-                (*lines)[i].x0 += t_min * ((*lines)[i].x1 - (*lines)[i].x0);
-                (*lines)[i].y0 += t_min * ((*lines)[i].y1 - (*lines)[i].y0);
-                (*lines)[i].x1 = (*lines)[i].x0 + t_max * ((*lines)[i].x1 - (*lines)[i].x0);
-                (*lines)[i].y1 = (*lines)[i].y0 + t_max * ((*lines)[i].y1 - (*lines)[i].y0);
-
-                // Remove line[j]
-                memmove(&(*lines)[j], &(*lines)[j+1],
-                        (*count - j - 1) * sizeof(Line));
-                (*count)--;
-                removed_any = 1;
-            }
-        }
-
-        if (!removed_any) i++;
-    }
 }
 
 float calculate_travel_distance(Line *lines, int count) {
