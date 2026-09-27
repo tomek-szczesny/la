@@ -212,12 +212,30 @@ Line* parse_gcode_file(int *out_count) {
     return lines;
 }
 
+// Two points are the same place if they cannot be told apart at the resolution
+// the output is printed at. The numeric test also folds -0.00 into 0.00, which
+// print differently but are the same spot, so a rotation landing on the origin
+// does not emit a move to where the machine already is.
+static int same_place(float ax, float ay, float bx, float by) {
+    if (roundf(ax * 100.0f) == roundf(bx * 100.0f) &&
+        roundf(ay * 100.0f) == roundf(by * 100.0f))
+        return 1;
+
+    char a[64], b[64];
+    snprintf(a, sizeof a, "X%.2f Y%.2f", ax, ay);
+    snprintf(b, sizeof b, "X%.2f Y%.2f", bx, by);
+    return strcmp(a, b) == 0;
+}
+
 void export_gcode(Line *lines, int count) {
     float last_s = -1, last_f = -1;
+    // Where the machine is, per the last coordinates we printed.
+    float cx = 0.0f, cy = 0.0f;
+    int placed = 0;
 
     for (int i = 0; i < count; i++) {
         // Check if we need a G0 move
-        if (i == 0 || lines[i].x0 != lines[i-1].x1 || lines[i].y0 != lines[i-1].y1) {
+        if (!placed || !same_place(cx, cy, lines[i].x0, lines[i].y0)) {
             printf("G0 X%.2f Y%.2f\n", lines[i].x0, lines[i].y0);
         }
 
@@ -237,6 +255,10 @@ void export_gcode(Line *lines, int count) {
         }
 
         printf("\n");
+
+        cx = lines[i].x1;
+        cy = lines[i].y1;
+        placed = 1;
     }
 }
 

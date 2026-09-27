@@ -38,13 +38,22 @@ static float axis_pos(Axis ax, float x, float y) {
 // endpoints so it keeps l's power and its own direction.
 static Line between(Line l, Axis ax, float p, float q) {
     float s = axis_pos(ax, l.x0, l.y0);
-    float d = axis_pos(ax, l.x1, l.y1) - s;   // signed, so a reversed cut works
-    float f0 = (p - s) / d, f1 = (q - s) / d;
+    float e = axis_pos(ax, l.x1, l.y1);
+    float d = e - s;              // signed, so a reversed cut works
     Line r = l;
-    r.x0 = l.x0 + f0 * (l.x1 - l.x0);
-    r.y0 = l.y0 + f0 * (l.y1 - l.y0);
-    r.x1 = l.x0 + f1 * (l.x1 - l.x0);
-    r.y1 = l.y0 + f1 * (l.y1 - l.y0);
+    // Hand back l's own endpoint whenever the request lands exactly on it. The
+    // interpolation is exact at t=0 but not at t=1, since x0 + (x1 - x0) need
+    // not be x1, so a whole-line merge would otherwise nudge the endpoint.
+    if (p != s) {
+        float t = (p - s) / d;
+        r.x0 = l.x0 + t * (l.x1 - l.x0);
+        r.y0 = l.y0 + t * (l.y1 - l.y0);
+    }
+    if (q != e) {
+        float t = (q - s) / d;
+        r.x1 = l.x0 + t * (l.x1 - l.x0);
+        r.y1 = l.y0 + t * (l.y1 - l.y0);
+    }
     return r;
 }
 
