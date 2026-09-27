@@ -22,8 +22,6 @@ int main(int argc, char *argv[]) {
     float cut_distance = calculate_cut_distance(lines, count);
     fprintf(stderr, "[la_dedup] Total cut distance: %.2f\n", cut_distance);
 
-    deduplicate_lines(&lines, &count);
-
     OverlapStats stats;
     remove_overlapping_lines(&lines, &count, &stats);
     if (debug) {

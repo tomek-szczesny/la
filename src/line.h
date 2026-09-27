@@ -19,12 +19,7 @@ typedef struct {
     float f;       // feed rate (F parameter)
 } Line;
 
-// Compare function for qsort
-int compare_lines(const void *a, const void *b);
-
 void remove_zero_lines(Line **lines, int *count);
-
-void deduplicate_lines(Line **lines, int *count);
 
 void print_line(Line *line, int index);
 

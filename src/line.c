@@ -1,48 +1,5 @@
 #include "line.h"
 
-// Compare function for qsort
-int compare_lines(const void *a, const void *b) {
-    const Line *la = (const Line *)a;
-    const Line *lb = (const Line *)b;
-
-    if (la->x0 != lb->x0) return (la->x0 > lb->x0) - (la->x0 < lb->x0);
-    if (la->y0 != lb->y0) return (la->y0 > lb->y0) - (la->y0 < lb->y0);
-    if (la->x1 != lb->x1) return (la->x1 > lb->x1) - (la->x1 < lb->x1);
-    if (la->y1 != lb->y1) return (la->y1 > lb->y1) - (la->y1 < lb->y1);
-    return 0;
-}
-
-int detect_passes(Line *lines, int count) {
-    if (count == 0) return 0;
-
-    // Create a copy and sort it
-    Line *sorted = malloc(count * sizeof(Line));
-    if (!sorted) {
-        fprintf(stderr, "Memory allocation failed\n");
-        return -1;
-    }
-
-    memcpy(sorted, lines, count * sizeof(Line));
-    qsort(sorted, count, sizeof(Line), compare_lines);
-
-    // Count minimum repetitions
-    int min_passes = count;
-    int current_count = 1;
-
-    for (int i = 1; i < count; i++) {
-        if (compare_lines(&sorted[i], &sorted[i-1]) == 0) {
-            current_count++;
-        } else {
-            min_passes = (current_count < min_passes) ? current_count : min_passes;
-            current_count = 1;
-        }
-    }
-    min_passes = (current_count < min_passes) ? current_count : min_passes;
-
-    free(sorted);
-    return min_passes;
-}
-
 void remove_zero_lines(Line **lines, int *count) {
     Line *nozero = malloc(*count * sizeof(Line));
     if (!nozero) {
@@ -65,37 +22,6 @@ void remove_zero_lines(Line **lines, int *count) {
     free(*lines);
     *lines = nozero;
     *count = nozero_count;
-}
-
-void deduplicate_lines(Line **lines, int *count) {
-    Line *dedup = malloc(*count * sizeof(Line));
-    if (!dedup) {
-        fprintf(stderr, "Memory allocation failed\n");
-        return;
-    }
-
-    int dedup_count = 0;
-
-    for (int i = 0; i < *count; i++) {
-        int is_duplicate = 0;
-
-        // Check if this line already exists in dedup array
-        for (int j = 0; j < dedup_count; j++) {
-            if (compare_lines(&(*lines)[i], &dedup[j]) == 0) {
-                is_duplicate = 1;
-                break;
-            }
-        }
-
-        // Add if not duplicate
-        if (!is_duplicate) {
-            dedup[dedup_count++] = (*lines)[i];
-        }
-    }
-
-    free(*lines);
-    *lines = dedup;
-    *count = dedup_count;
 }
 
 void print_line(Line *line, int index) {

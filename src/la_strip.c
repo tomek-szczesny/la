@@ -10,8 +10,6 @@ int main(void) {
         return 1;
     }
 
-    //int passes = detect_passes(lines,count);
-    //fprintf(stderr, "Detected %d passes\n", passes);
     float cut_distance = calculate_cut_distance(lines, count);
     fprintf(stderr, "[la_strip] Total cut distance: %.2f\n", cut_distance);
 
