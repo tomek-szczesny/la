@@ -93,6 +93,8 @@ void handle_rect(xmlNodePtr node, Matrix transform) {
 
     // If no rounding, draw simple rectangle
     if (rx == 0 || ry == 0) {
+        // Start at top-left corner, draw 4 edges, close
+        set_pos(x, y);
         // Top edge
         plot_line(x + w, y, transform);
         // Right edge
