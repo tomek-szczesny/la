@@ -20,7 +20,7 @@ EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_panel la_pos la_ro
 EXEC_TARGETS = $(addprefix $(BINDIR)/, $(EXECS))
 
 # Phony targets
-.PHONY: all clean install uninstall
+.PHONY: all clean install uninstall test
 
 # Default target
 all: $(EXEC_TARGETS)
@@ -78,6 +78,10 @@ $(BINDIR)/la_strip: $(call obj, la_strip gcode line)
 
 $(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line svg_transform svg_path util png_parser raster)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -lxml2 -lglib-2.0 -lpng -o $@
+
+# Tests
+test: $(EXEC_TARGETS)
+	@sh ../test/run.sh
 
 # Installation
 install: $(EXEC_TARGETS)
