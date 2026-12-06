@@ -3,6 +3,9 @@
 // Current position in path
 static float path_x = 0.0f;
 static float path_y = 0.0f;
+
+static void (*move_cb)(float x, float y) = NULL;
+void svg_path_set_move_callback(void (*cb)(float x, float y)) { move_cb = cb; }
     
 // Tokenizer state
 typedef struct {
@@ -311,6 +314,7 @@ void plot_arc(float rx, float ry, float x_axis_rotation, int large_arc_flag, int
 void set_pos(float x, float y) {
     path_x = x;
     path_y = y;
+    if (move_cb) move_cb(x, y);
 }
 
 // Process path data
@@ -357,6 +361,7 @@ void parse_path_data(const char *path_str, Matrix transform, float max_error) {
                 path_y = y;
                 subpath_start_x = x;
                 subpath_start_y = y;
+                if (move_cb) move_cb(x, y);
                 // After moveto, implicit lineto for remaining coordinates
                 cmd = absolute ? 'L' : 'l';
                 prev_cp_x = path_x;

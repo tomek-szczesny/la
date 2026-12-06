@@ -4,6 +4,13 @@ CC = gcc
 CFLAGS = -O3 -Wall -Wextra -std=c99 -g -I/usr/include/cairo -I/usr/include/libxml2 $(shell pkg-config --cflags glib-2.0)
 LDFLAGS = -lm
 
+CXX = g++
+CXXFLAGS = -O3 -Wall -Wextra -std=c++17 -g
+CLIPPER2_DIR = ../deps/Clipper2/CPP/Clipper2Lib
+CLIPPER2_INC = -I$(CLIPPER2_DIR)/include
+CLIPPER2_OBJS = $(OBJDIR)/clipper2_clipper.engine.o $(OBJDIR)/clipper2_clipper.offset.o
+CLIPPER2_WRAP_OBJS = $(OBJDIR)/clipper2_wrap.o $(CLIPPER2_OBJS)
+
 # Directories
 OBJDIR = .build
 BINDIR = bin
@@ -32,6 +39,16 @@ $(shell mkdir -p $(OBJDIR) $(BINDIR))
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@) 
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(CLIPPER2_INC) -c $< -o $@
+
+$(OBJDIR)/clipper2_%.o: $(CLIPPER2_DIR)/src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(CLIPPER2_INC) -c $< -o $@
+
+clipper2-wrap: $(CLIPPER2_WRAP_OBJS)
 
 $(OBJDIR)/png_parser.o: png_parser.c
 	@mkdir -p $(dir $@) 
@@ -76,8 +93,8 @@ $(BINDIR)/la_rot: $(call obj, la_rot gcode line util)
 $(BINDIR)/la_strip: $(call obj, la_strip gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
-$(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line svg_transform svg_path util png_parser raster)
-	$(CC) $(CFLAGS) $^ $(LDFLAGS) -lxml2 -lglib-2.0 -lpng -o $@
+$(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line svg_transform svg_path util png_parser raster inset) $(CLIPPER2_WRAP_OBJS)
+	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -lxml2 -lglib-2.0 -lpng -o $@
 
 # Tests
 test: $(EXEC_TARGETS)

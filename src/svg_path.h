@@ -43,6 +43,10 @@ void plot_arc(float rx, float ry, float x_axis_rotation, int large_arc_flag, int
 // stored in static (private) variables inside svg_path.c
 void set_pos(float x, float y0);
 
+/* Optional callback invoked when path position is explicitly moved (set_pos / moveto).
+ * Used by la_svg2g to capture polygon contours for fill. Pass NULL to disable. */
+void svg_path_set_move_callback(void (*cb)(float x, float y));
+
 // Process path data
 void parse_path_data(const char *path_str, Matrix transform, float max_error);
 

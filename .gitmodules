@@ -1,0 +1,3 @@
+[submodule "deps/Clipper2"]
+	path = deps/Clipper2
+	url = https://github.com/AngusJohnson/Clipper2.git
