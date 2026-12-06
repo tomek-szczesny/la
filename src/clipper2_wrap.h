@@ -28,21 +28,15 @@ typedef struct {
 void c2_paths64_free(c2_paths64 *p);
 
 /*
- * Offset a single closed polygon.
+ * Offset one or more closed polygons as a subject set (Clipper2 unions/resolves as needed).
  *
- * pts/count: input polygon vertices (closed implicitly; do not repeat first point).
+ * paths/count: input polygons (each closed implicitly; do not repeat first point).
  * delta: offset distance in 0.001mm units. Positive expands, negative shrinks
  *        (per Clipper2 convention for the given path orientation).
  * join_type: 0 = Miter, 1 = Square, 2 = Bevel, 3 = Round.
  * miter_limit: miter limit (used when join_type is Miter).
  *
  * Returns resulting paths (may be empty / count==0). Caller must free with c2_paths64_free().
- */
-c2_paths64 c2_offset_path(const c2_pt64 *pts, int count, int64_t delta, int join_type, double miter_limit);
-
-/*
- * Offset one or more closed polygons as a subject set (Clipper2 unions/resolves as needed).
- * Same parameters as c2_offset_path, but takes multiple input paths.
  */
 c2_paths64 c2_offset_paths(const c2_path64 *paths, int count, int64_t delta, int join_type, double miter_limit);
 

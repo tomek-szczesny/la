@@ -33,11 +33,6 @@ void inpoly_free(InPoly *p) {
     p->cap = 0;
 }
 
-void inpoly_clear(InPoly *p) {
-    if (!p) return;
-    p->count = 0;
-}
-
 void inpoly_push(InPoly *p, float x, float y) {
     if (!p) return;
     if (p->count >= p->cap) {
@@ -175,65 +170,6 @@ static int c2_result_acceptable(const c2_paths64 *res, const InBBox *orig_bb, do
     }
 }
 
-void inset_polygon(const InPoly *in, float delta_mm, int join_type, double miter_limit, InPolySet *out) {
-    if (!in || !out || in->count < 3) return;
-    if (fabsf(delta_mm) < 1e-6f) return;
-
-    double area = inpoly_area(in);
-    if (fabs(area) < INSET_MIN_AREA_MM2) return;
-
-    /* Orientation-independent: negative delta_mm means inward (shrink). */
-    long long step_units = inset_units((float)fabs((double)delta_mm));
-    if (step_units <= 0) return;
-    int want_inward = (delta_mm < 0.0f) ? 1 : 0;
-    long long delta_units;
-    if (want_inward) {
-        /* SVG Y-down shoelace: positive area => positive delta shrinks here. */
-        delta_units = (area > 0.0) ? step_units : -step_units;
-    } else {
-        delta_units = (area > 0.0) ? -step_units : step_units;
-    }
-
-    c2_pt64 *pts = (c2_pt64 *)malloc((size_t)in->count * sizeof(c2_pt64));
-    if (!pts) return;
-    for (int i = 0; i < in->count; i++) {
-        pts[i].x = (int64_t)inset_units(in->pts[i].x);
-        pts[i].y = (int64_t)inset_units(in->pts[i].y);
-    }
-
-    InBBox orig_bb; bbox_init(&orig_bb); bbox_add_poly(&orig_bb, in);
-    double in_abs = fabs(area);
-
-    c2_paths64 res = c2_offset_path(pts, in->count, delta_units, join_type, miter_limit);
-    if (!c2_result_acceptable(&res, &orig_bb, in_abs, want_inward)) {
-        c2_paths64_free(&res);
-        res = c2_offset_path(pts, in->count, -delta_units, join_type, miter_limit);
-        /* if still not acceptable for inward, drop it (don't emit outsets) */
-        if (want_inward && !c2_result_acceptable(&res, &orig_bb, in_abs, want_inward)) {
-            c2_paths64_free(&res);
-            free(pts);
-            return;
-        }
-    }
-
-    free(pts);
-
-    for (int i = 0; i < res.count; i++) {
-        InPoly p = inpoly_from_c2(&res.items[i]);
-        if (p.count >= 3 && fabs(inpoly_area(&p)) >= INSET_MIN_AREA_MM2) {
-            /* final bbox guard for inward */
-            if (want_inward) {
-                InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, &p);
-                if (!bbox_within(&pb, &orig_bb, 0.02)) { inpoly_free(&p); continue; }
-            }
-            inpolyset_push(out, p);
-        } else {
-            inpoly_free(&p);
-        }
-    }
-
-    c2_paths64_free(&res);
-}
 
 static double inpolyset_abs_area(const InPolySet *s) {
     double total = 0.0;
@@ -302,18 +238,6 @@ static void inset_polygon_set_once(const InPolySet *in, float delta_mm, int join
     c2_paths64_free(&res);
 }
 
-void inset_polygon_rings(const InPoly *in, float step_mm, int join_type, double miter_limit, InPolySet *out) {
-    if (!in || !out || in->count < 3 || step_mm <= 0.0f) return;
-    InPolySet set;
-    inpolyset_init(&set);
-    InPoly base;
-    inpoly_init(&base);
-    for (int i = 0; i < in->count; i++) inpoly_push(&base, in->pts[i].x, in->pts[i].y);
-    if (base.count < 3) { inpoly_free(&base); inpolyset_free(&set); return; }
-    inpolyset_push(&set, base);
-    inset_polygon_set_rings(&set, step_mm, join_type, miter_limit, out);
-    inpolyset_free(&set);
-}
 
 void inset_polygon_set_rings(const InPolySet *in, float step_mm, int join_type, double miter_limit, InPolySet *out) {
     if (!in || !out || in->count == 0 || step_mm <= 0.0f) return;

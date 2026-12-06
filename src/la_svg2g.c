@@ -191,7 +191,6 @@ typedef struct {
     int has_stroke;
     int stroke_is_red;
     int stroke_is_none;
-    int has_fill;
     int fill_is_none;
 } ShapeStyle;
 
@@ -256,16 +255,13 @@ static void parse_shape_style(xmlNodePtr node, ShapeStyle *ss) {
         }
     } else {
         /* SVG default stroke is none. */
-        ss->has_stroke = 0;
         ss->stroke_is_none = 1;
     }
 
     if (fill && fill[0]) {
-        ss->has_fill = 1;
-        if (strcasecmp(fill, "none") == 0) ss->fill_is_none = 1;
+        ss->fill_is_none = (strcasecmp(fill, "none") == 0);
     } else {
         /* SVG default fill is black */
-        ss->has_fill = 0;
         ss->fill_is_none = 0;
     }
 }

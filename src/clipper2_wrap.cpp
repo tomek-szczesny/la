@@ -86,26 +86,6 @@ static Paths64 c2_to_paths64(const c2_path64 *paths, int count) {
     return out;
 }
 
-extern "C" c2_paths64 c2_offset_path(const c2_pt64 *pts, int count, int64_t delta, int join_type, double miter_limit) {
-    if (!pts || count < 3) return c2_paths64_empty();
-    try {
-        Path64 subj;
-        subj.reserve((size_t)count);
-        for (int i = 0; i < count; i++) {
-            subj.push_back(Point64(pts[i].x, pts[i].y));
-        }
-
-        ClipperOffset co;
-        co.MiterLimit(miter_limit);
-        co.AddPath(subj, c2_join_type(join_type), EndType::Polygon);
-
-        Paths64 solution;
-        co.Execute((double)delta, solution);
-        return c2_from_paths64(solution);
-    } catch (...) {
-        return c2_paths64_empty();
-    }
-}
 
 extern "C" c2_paths64 c2_offset_paths(const c2_path64 *paths, int count, int64_t delta, int join_type, double miter_limit) {
     if (!paths || count <= 0) return c2_paths64_empty();
