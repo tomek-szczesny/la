@@ -460,6 +460,20 @@ static float g_fill_s = 100.0f;
 static float g_fill_f = 100.0f;
 static float g_fill_pitch = 0.1f;
 
+/* Fill offset settings (Clipper2). join_type 0 = miter (see clipper2_wrap.h). */
+#define FILL_JOIN_MITER 0
+#define FILL_MITER_LIMIT 4.0
+
+static void emit_fill_rings(const InPolySet *polys, float pitch_mm, float s, float f) {
+    InPolySet rings;
+    inpolyset_init(&rings);
+    inset_polygon_set_rings(polys, pitch_mm, FILL_JOIN_MITER, FILL_MITER_LIMIT, &rings);
+    for (int j = 0; j < rings.count; j++) {
+        emit_polyline_as_lines(&rings.items[j], s, f);
+    }
+    inpolyset_free(&rings);
+}
+
 static void process_shape(xmlNodePtr node, Matrix transform) {
     ShapeStyle ss;
     parse_shape_style(node, &ss);
@@ -505,13 +519,7 @@ static void process_shape(xmlNodePtr node, Matrix transform) {
             /* we captured the contour while emitting border */
             svg_path_set_move_callback(NULL);
             /* generate fill rings (all subpaths together so holes subtract) */
-            InPolySet rings;
-            inpolyset_init(&rings);
-            inset_polygon_set_rings(&capture_polys, g_fill_pitch, 0, 4.0, &rings);
-            for (int j = 0; j < rings.count; j++) {
-                emit_polyline_as_lines(&rings.items[j], g_fill_s, g_fill_f);
-            }
-            inpolyset_free(&rings);
+            emit_fill_rings(&capture_polys, g_fill_pitch, g_fill_s, g_fill_f);
             inpolyset_free(&capture_polys);
             capture_mode = 0;
             capture_has_poly = 0;
@@ -532,13 +540,7 @@ static void process_shape(xmlNodePtr node, Matrix transform) {
         svg_path_set_move_callback(NULL);
 
         /* generate fill rings (all subpaths together so holes subtract) */
-        InPolySet rings;
-        inpolyset_init(&rings);
-        inset_polygon_set_rings(&capture_polys, g_fill_pitch, 0, 4.0, &rings);
-        for (int j = 0; j < rings.count; j++) {
-            emit_polyline_as_lines(&rings.items[j], g_fill_s, g_fill_f);
-        }
-        inpolyset_free(&rings);
+        emit_fill_rings(&capture_polys, g_fill_pitch, g_fill_s, g_fill_f);
         inpolyset_free(&capture_polys);
         capture_mode = 0;
         capture_has_poly = 0;

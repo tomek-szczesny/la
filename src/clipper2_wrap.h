@@ -36,6 +36,9 @@ void c2_paths64_free(c2_paths64 *p);
  * join_type: 0 = Miter, 1 = Square, 2 = Bevel, 3 = Round.
  * miter_limit: miter limit (used when join_type is Miter).
  *
+ * Note: fill rule is not exposed; ClipperOffset unions subject paths. If
+ * even-odd SVG fill-rule support is added, this API will need extending.
+ *
  * Returns resulting paths (may be empty / count==0). Caller must free with c2_paths64_free().
  */
 c2_paths64 c2_offset_paths(const c2_path64 *paths, int count, int64_t delta, int join_type, double miter_limit);

@@ -9,6 +9,9 @@
 
 #define INSET_SCALE 1000.0 /* 1 unit = 0.001 mm */
 #define INSET_MIN_AREA_MM2 0.0001
+#define INSET_BBOX_EPS_MM 0.02   /* allowed bbox slack (mm) for inward-ring guard */
+#define INSET_AREA_GROW  1.01    /* max relative area growth allowed for inward step */
+#define INSET_AREA_SHRINK 0.99   /* min relative area ratio allowed for outward step */
 
 static long long inset_units(float mm) {
     double v = (double)mm * INSET_SCALE;
@@ -160,12 +163,12 @@ static int c2_result_acceptable(const c2_paths64 *res, const InBBox *orig_bb, do
     InBBox bb; bbox_init(&bb); bbox_add_c2(&bb, res);
     if (want_inward) {
         /* inward: must not escape original bbox; area should not grow significantly */
-        if (!bbox_within(&bb, orig_bb, 0.02)) return 0;
-        if (res_area > in_abs * 1.01) return 0;
+        if (!bbox_within(&bb, orig_bb, INSET_BBOX_EPS_MM)) return 0;
+        if (res_area > in_abs * INSET_AREA_GROW) return 0;
         return 1;
     } else {
         /* outward: area should not shrink significantly */
-        if (res_area < in_abs * 0.99) return 0;
+        if (res_area < in_abs * INSET_AREA_SHRINK) return 0;
         return 1;
     }
 }
@@ -228,7 +231,7 @@ static void inset_polygon_set_once(const InPolySet *in, float delta_mm, int join
         if (p.count >= 3 && fabs(inpoly_area(&p)) >= INSET_MIN_AREA_MM2) {
             if (want_inward) {
                 InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, &p);
-                if (!bbox_within(&pb, &orig_bb, 0.02)) { inpoly_free(&p); continue; }
+                if (!bbox_within(&pb, &orig_bb, INSET_BBOX_EPS_MM)) { inpoly_free(&p); continue; }
             }
             inpolyset_push(out, p);
         } else {
@@ -271,7 +274,7 @@ void inset_polygon_set_rings(const InPolySet *in, float step_mm, int join_type, 
             if (p->count < 3 || fabs(inpoly_area(p)) < INSET_MIN_AREA_MM2) continue;
             /* foolproof guard: never emit a ring outside the original shape bbox */
             InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, p);
-            if (!bbox_within(&pb, &orig_bb, 0.02)) continue;
+            if (!bbox_within(&pb, &orig_bb, INSET_BBOX_EPS_MM)) continue;
             InPoly c1, c2; inpoly_init(&c1); inpoly_init(&c2);
             for (int k = 0; k < p->count; k++) { inpoly_push(&c1, p->pts[k].x, p->pts[k].y); inpoly_push(&c2, p->pts[k].x, p->pts[k].y); }
             inpolyset_push(out, c1);
