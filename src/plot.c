@@ -166,7 +166,7 @@ void plot_to_cr(cairo_t *cr, Line *lines, int count, PlotOptions opts) {
     }
 
     //cairo_set_source_rgb(cr, 0, 0, 0);
-    cairo_set_line_width(cr, 0.2);
+    cairo_set_line_width(cr, 0.08);
 
     float polyline_start_x = 0, polyline_start_y = 0;
     float current_x = 0, current_y = 0;
