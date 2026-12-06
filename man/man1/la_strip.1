@@ -1,0 +1,19 @@
+.Dd December 7, 2026
+.Dt LA_STRIP 1
+.Os
+.Sh NAME
+.Nm la_strip
+.Nd clean a G-code file to only the supported cutting moves
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a cleaned copy to standard output.
+It keeps the cutting moves the la tools understand and drops other content such
+as comments or unsupported commands.
+The output uses absolute coordinates.
+.Sh EXAMPLES
+.Dl la_strip < input.gcode > clean.gcode
+.Sh SEE ALSO
+.Xr la_opt 1 ,
+.Xr la_bounds 1

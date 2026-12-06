@@ -1,0 +1,37 @@
+.Dd December 7, 2026
+.Dt LA_POS 1
+.Os
+.Sh NAME
+.Nm la_pos
+.Nd move a G-code job to a chosen position
+.Sh SYNOPSIS
+.Nm
+.Op Fl x Ar mm
+.Op Fl y Ar mm
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes it to standard output moved so that
+the lower-left corner of the job sits at the given X and Y coordinates.
+.Pp
+By default the job is moved to the origin (0, 0).
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl x Ar mm
+X coordinate for the lower-left corner.
+Default: 0.
+.It Fl y Ar mm
+Y coordinate for the lower-left corner.
+Default: 0.
+.El
+.Sh EXAMPLES
+Move a job to the origin:
+.Pp
+.Dl la_pos < job.gcode > placed.gcode
+.Pp
+Move a job so it starts at (10, 20):
+.Pp
+.Dl la_pos -x 10 -y 20 < job.gcode > placed.gcode
+.Sh SEE ALSO
+.Xr la_rot 1 ,
+.Xr la_bounds 1

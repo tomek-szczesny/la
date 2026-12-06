@@ -1,0 +1,38 @@
+.Dd December 7, 2026
+.Dt LA_G2SVG 1
+.Os
+.Sh NAME
+.Nm la_g2svg
+.Nd preview G-code as an SVG drawing
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Op Fl g Ar step
+.Op Fl i
+.Op Fl c
+.Op Fl f
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes an SVG preview to standard output.
+It works like
+.Xr la_g2pdf 1
+but produces an SVG file.
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl a
+Draw X and Y axes.
+.It Fl g Ar step
+Draw a grid with the given spacing in millimeters.
+.It Fl i
+Make darker lines for stronger cuts.
+.It Fl c
+Color the path from start (magenta) to end (cyan) to show cut order.
+.It Fl f
+Show travel moves (fast moves between cuts) as dashed lines.
+.El
+.Sh EXAMPLES
+.Dl la_g2svg -a -g 10 < job.gcode > job.svg
+.Sh SEE ALSO
+.Xr la_g2pdf 1 ,
+.Xr la_svg2g 1

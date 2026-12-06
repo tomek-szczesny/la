@@ -18,6 +18,8 @@ BINDIR = bin
 # Installation directory
 PREFIX = /usr/local
 BINPREFIX = $(PREFIX)/bin
+MANDIR = $(PREFIX)/share/man
+MAN1DIR = $(MANDIR)/man1
 
 # Helper function to add object directory prefix
 obj = $(addprefix $(OBJDIR)/, $(1:=.o))
@@ -27,7 +29,7 @@ EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_panel la_pos la_ro
 EXEC_TARGETS = $(addprefix $(BINDIR)/, $(EXECS))
 
 # Phony targets
-.PHONY: all clean install uninstall test
+.PHONY: all clean install uninstall install-man uninstall-man test
 
 # Default target
 all: $(EXEC_TARGETS)
@@ -101,18 +103,33 @@ test: $(EXEC_TARGETS)
 	@sh ../test/run.sh
 
 # Installation
-install: $(EXEC_TARGETS)
+install: $(EXEC_TARGETS) install-man
 	@mkdir -p $(BINPREFIX)
 	@for exec in $(EXEC_TARGETS); do \
 		install -m 755 $$exec $(BINPREFIX)/$$(basename $$exec); \
 		echo "Installed $$(basename $$exec)"; \
 	done
 
+install-man:
+	@mkdir -p $(MAN1DIR)
+	@for page in ../man/man1/*.1; do \
+		[ -f "$$page" ] || continue; \
+		install -m 644 "$$page" $(MAN1DIR)/$$(basename $$page); \
+		echo "Installed man page $$(basename $$page)"; \
+	done
+
 # Uninstallation
-uninstall:
+uninstall: uninstall-man
 	@for exec in $(EXECS); do \
 		rm -f $(BINPREFIX)/$$exec; \
 		echo "Removed $$exec"; \
+	done
+
+uninstall-man:
+	@for page in ../man/man1/*.1; do \
+		[ -f "$$page" ] || continue; \
+		rm -f $(MAN1DIR)/$$(basename $$page); \
+		echo "Removed man page $$(basename $$page)"; \
 	done
 
 # Clean build artifacts

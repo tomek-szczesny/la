@@ -1,0 +1,30 @@
+.Dd December 7, 2026
+.Dt LA_PANEL 1
+.Os
+.Sh NAME
+.Nm la_panel
+.Nd repeat a G-code design in a grid
+.Sh SYNOPSIS
+.Nm
+.Op Fl x Ar count
+.Op Fl y Ar count
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a grid of copies to standard output.
+This is useful for making a panel of the same design.
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl x Ar count
+Number of copies in the X direction.
+Default: 1.
+.It Fl y Ar count
+Number of copies in the Y direction.
+Default: 1.
+.El
+.Sh EXAMPLES
+Make a 3 by 2 panel:
+.Pp
+.Dl la_panel -x 3 -y 2 < part.gcode > panel.gcode
+.Sh SEE ALSO
+.Xr la_dup 1

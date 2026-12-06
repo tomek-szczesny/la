@@ -1,0 +1,18 @@
+.Dd December 7, 2026
+.Dt LA_BOUNDS 1
+.Os
+.Sh NAME
+.Nm la_bounds
+.Nd report the size and position of a G-code job
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a comment line to standard output
+describing the job's bounding box.
+The format is compatible with LightBurn-style bounds comments, which some laser
+cutters use for framing (showing where the job will land).
+.Sh EXAMPLES
+.Dl la_bounds < job.gcode
+.Sh SEE ALSO
+.Xr la_pos 1

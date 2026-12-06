@@ -1,0 +1,42 @@
+.Dd December 7, 2026
+.Dt LA_G2PDF 1
+.Os
+.Sh NAME
+.Nm la_g2pdf
+.Nd preview G-code as a PDF drawing
+.Sh SYNOPSIS
+.Nm
+.Op Fl a
+.Op Fl g Ar step
+.Op Fl i
+.Op Fl c
+.Op Fl f
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a PDF preview to standard output.
+It is useful for checking a job before sending it to the laser.
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl a
+Draw X and Y axes.
+.It Fl g Ar step
+Draw a grid with the given spacing in millimeters.
+.It Fl i
+Make darker lines for stronger cuts.
+.It Fl c
+Color the path from start (magenta) to end (cyan) to show cut order.
+.It Fl f
+Show travel moves (fast moves between cuts) as dashed lines.
+.El
+.Sh EXAMPLES
+Make a simple preview:
+.Pp
+.Dl la_g2pdf < job.gcode > job.pdf
+.Pp
+Show the cut order and travel moves:
+.Pp
+.Dl la_g2pdf -c -f < job.gcode > job.pdf
+.Sh SEE ALSO
+.Xr la_g2svg 1 ,
+.Xr la_svg2g 1

@@ -1,0 +1,28 @@
+.Dd December 7, 2026
+.Dt LA_DUP 1
+.Os
+.Sh NAME
+.Nm la_dup
+.Nd repeat a G-code job for multiple passes
+.Sh SYNOPSIS
+.Nm
+.Op Fl n Ar count
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes it to standard output repeated
+.Ar count
+times.
+This is useful when you want the laser to make several passes over the same job.
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl n Ar count
+Number of passes.
+Default: 1.
+.El
+.Sh EXAMPLES
+Make 3 passes:
+.Pp
+.Dl la_dup -n 3 < job.gcode > job-3pass.gcode
+.Sh SEE ALSO
+.Xr la_opt 1

@@ -1,0 +1,18 @@
+.Dd December 7, 2026
+.Dt LA_OPT 1
+.Os
+.Sh NAME
+.Nm la_opt
+.Nd reorder cuts to reduce travel time
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a reordered copy to standard output.
+It tries to change the order of cuts so the laser spends less time moving
+between them.
+.Sh EXAMPLES
+.Dl la_opt < job.gcode > faster.gcode
+.Sh SEE ALSO
+.Xr la_dedup 1 ,
+.Xr la_strip 1

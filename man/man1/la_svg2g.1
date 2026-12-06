@@ -1,0 +1,94 @@
+.Dd December 7, 2026
+.Dt LA_SVG2G 1
+.Os
+.Sh NAME
+.Nm la_svg2g
+.Nd turn an SVG drawing into G-code for a laser cutter
+.Sh SYNOPSIS
+.Nm
+.Op Fl s Ar power
+.Op Fl f Ar feed
+.Op Fl \-cut-s Ar power
+.Op Fl \-cut-f Ar feed
+.Op Fl \-fill-s Ar power
+.Op Fl \-fill-f Ar feed
+.Op Fl \-fill-pitch Ar mm
+.Sh DESCRIPTION
+.Nm
+reads an SVG file from standard input and writes G-code to standard output.
+It is meant for drawings made in programs such as Inkscape.
+.Pp
+The tool looks at each shape in the drawing and decides what to do with it:
+.Bl -bullet
+.It
+A shape drawn with a red outline is treated as a cut.
+.It
+A shape drawn with any other visible outline is engraved along that outline.
+.It
+A filled shape is engraved inside by tracing smaller and smaller copies of its
+shape, moving inward, until the inside is covered.
+.El
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl s Ar power
+Laser power for engraved outlines.
+Default: 100.
+.It Fl f Ar feed
+Speed for engraved outlines.
+Default: 100.
+.It Fl \-cut-s Ar power
+Laser power for cuts (red outlines).
+Defaults to the value of
+.Fl s .
+.It Fl \-cut-f Ar feed
+Speed for cuts (red outlines).
+Defaults to the value of
+.Fl f .
+.It Fl \-fill-s Ar power
+Laser power for fills.
+Defaults to the value of
+.Fl s .
+.It Fl \-fill-f Ar feed
+Speed for fills.
+Defaults to the value of
+.Fl f .
+.It Fl \-fill-pitch Ar mm
+How far apart the fill lines are, in millimeters.
+Smaller values make a denser fill but take longer.
+Default: 0.1.
+.El
+.Sh HOW SHAPES ARE HANDLED
+.Bl -bullet
+.It
+Red outlines mean "cut this".
+The color check is forgiving, so a slightly imperfect red still counts as red.
+.It
+If a shape has a visible outline, that outline is drawn.
+If a shape has no visible outline, no outline is drawn.
+.It
+Filled shapes are filled by default.
+A shape with fill turned off is not filled.
+.It
+Fills start just inside the edge and work inward; a filled shape with no
+visible outline does not get an extra pass around its edge.
+.It
+Settings you make in Inkscape, including colors and fill/outline choices made on
+groups, are respected in the usual way.
+.El
+.Sh EXAMPLES
+Convert a drawing to G-code using the defaults:
+.Pp
+.Dl la_svg2g < drawing.svg > job.gcode
+.Pp
+Cut red lines at full power and engrave/fill the rest more gently:
+.Pp
+.Dl la_svg2g -s 30 -f 2000 --cut-s 100 --cut-f 400 --fill-pitch 0.2 < drawing.svg > job.gcode
+.Sh SEE ALSO
+.Xr la_g2pdf 1 ,
+.Xr la_opt 1 ,
+.Xr la_pos 1
+.Sh NOTES
+For a quick visual check of the result, you can pass the G-code through
+.Xr la_g2pdf 1
+to make a PDF.

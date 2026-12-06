@@ -1,0 +1,35 @@
+.Dd December 7, 2026
+.Dt LA_ROT 1
+.Os
+.Sh NAME
+.Nm la_rot
+.Nd rotate a G-code job
+.Sh SYNOPSIS
+.Nm
+.Op Fl a Ar degrees
+.Op Fl minx
+.Op Fl miny
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a rotated copy to standard output.
+The job is rotated around the center of its bounding box.
+.Pp
+Options:
+.Bl -tag -width Ds
+.It Fl a Ar degrees
+Rotate counterclockwise by the given angle in degrees.
+.It Fl minx
+Rotate so the job is as narrow as possible along the X axis.
+.It Fl miny
+Rotate so the job is as narrow as possible along the Y axis.
+.El
+.Sh EXAMPLES
+Rotate 90 degrees:
+.Pp
+.Dl la_rot -a 90 < job.gcode > rotated.gcode
+.Pp
+Rotate to fit better on the bed:
+.Pp
+.Dl la_rot -minx < job.gcode > rotated.gcode
+.Sh SEE ALSO
+.Xr la_pos 1
