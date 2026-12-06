@@ -1,21 +1,22 @@
 #!/bin/sh
-# Regression tests for la_dedup's overlap resolution.
+# Regression tests for la_dedup and la_svg2g.
 #
-# Each case is a gcode file in cases/ with a matching .expect holding the
-# expected output of `la_strip | la_dedup`. The rule each case pins down is
-# written in a comment at the top of the case file, and the .expect files were
-# derived from those rules rather than captured from a run, so they assert
-# intended behaviour instead of snapshotting whatever the code happened to do.
+# Dedup cases: test/cases/*.gcode with matching .expect holding the expected
+# output of `la_strip | la_dedup`.
 #
-# Run it with:  make -C src test      or      sh test/run.sh
+# SVG2G cases: test/svg2g/*.svg with matching .args and .expect holding the
+# expected output of `la_svg2g $(cat case.args) < case.svg`.
+#
+# Run: make -C src test   or   sh test/run.sh
 
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 strip=$here/../src/bin/la_strip
 dedup=$here/../src/bin/la_dedup
+svg2g=$here/../src/bin/la_svg2g
 
-for tool in "$strip" "$dedup"; do
+for tool in "$strip" "$dedup" "$svg2g"; do
     if [ ! -x "$tool" ]; then
         echo "error: $tool not found, run make in src/ first" >&2
         exit 1
@@ -45,6 +46,36 @@ for input in "$here"/cases/*.gcode; do
     else
         printf '  FAIL  %s\n' "$name"
         diff -u "$expect" "$actual" | sed 's/^/          /'
+        fail=$((fail + 1))
+    fi
+done
+
+for input in "$here"/svg2g/*.svg; do
+    [ -f "$input" ] || continue
+    name=$(basename "$input" .svg)
+    expect=$here/svg2g/$name.expect
+    argsfile=$here/svg2g/$name.args
+
+    if [ ! -f "$expect" ]; then
+        printf '  FAIL  %-26s (no .expect file)\n' "$name"
+        fail=$((fail + 1))
+        continue
+    fi
+
+    args=""
+    if [ -f "$argsfile" ]; then
+        args=$(cat "$argsfile")
+    fi
+
+    # shellcheck disable=SC2086
+    "$svg2g" $args < "$input" > "$actual" 2>/dev/null
+
+    if cmp -s "$expect" "$actual"; then
+        printf '  PASS  svg2g/%s\n' "$name"
+        pass=$((pass + 1))
+    else
+        printf '  FAIL  svg2g/%s\n' "$name"
+        diff -u "$expect" "$actual" | sed 's/^/          /' | head -40
         fail=$((fail + 1))
     fi
 done
