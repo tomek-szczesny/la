@@ -60,17 +60,15 @@ static double calc_junction_speed(const GrblSettings *s,
         if ((1.0 - cos_theta) >= 2.0 * t * t) return v_cap;
     }
 
-    /* Bisector unit vector pointing toward inside of turn */
-    double bx = ux2 - ux1;
-    double by = uy2 - uy1;
-    double b_len = hypot(bx, by);
-    if (b_len < 1e-12) return v_cap;
+    /* Bisector direction pointing toward inside of turn (normalization not needed). */
+    double bx = fabs(ux2 - ux1);
+    double by = fabs(uy2 - uy1);
+    double b_len2 = bx * bx + by * by;
+    if (b_len2 < 1e-24) return v_cap;
+    double b_len = sqrt(b_len2);
 
-    bx = fabs(bx / b_len);
-    by = fabs(by / b_len);
-
-    double ax_lim = (bx > 1e-12) ? (s->accel_x / bx) : DBL_MAX;
-    double ay_lim = (by > 1e-12) ? (s->accel_y / by) : DBL_MAX;
+    double ax_lim = (bx > 1e-12) ? (s->accel_x * b_len / bx) : DBL_MAX;
+    double ay_lim = (by > 1e-12) ? (s->accel_y * b_len / by) : DBL_MAX;
     double a_junc = min_d(ax_lim, ay_lim);
 
     /* sin(theta / 2) = sqrt((1 - cos_theta) / 2) */
