@@ -1,11 +1,11 @@
 
 # Compiler and flags
 CC = gcc
-CFLAGS = -O3 -Wall -Wextra -std=c99 -g -I/usr/include/cairo -I/usr/include/libxml2 $(shell pkg-config --cflags glib-2.0)
-LDFLAGS = -lm
+CFLAGS = -O3 -march=native -mtune=native -flto -ffast-math -fno-math-errno -fno-trapping-math -Wall -Wextra -std=c99 -g -I/usr/include/cairo -I/usr/include/libxml2 $(shell pkg-config --cflags glib-2.0)
+LDFLAGS = -lm -flto
 
 CXX = g++
-CXXFLAGS = -O3 -Wall -Wextra -std=c++17 -g
+CXXFLAGS = -O3 -march=native -mtune=native -flto -ffast-math -fno-math-errno -fno-trapping-math -Wall -Wextra -std=c++17 -g
 CLIPPER2_DIR = ../deps/Clipper2/CPP/Clipper2Lib
 CLIPPER2_INC = -I$(CLIPPER2_DIR)/include
 CLIPPER2_OBJS = $(OBJDIR)/clipper2_clipper.engine.o $(OBJDIR)/clipper2_clipper.offset.o
