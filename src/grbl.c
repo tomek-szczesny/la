@@ -47,6 +47,19 @@ static double calc_junction_speed(const GrblSettings *s,
         return 0.0;   /* Complete 180 deg U-turn */
     }
 
+    /* Conservative early cap: v_junc grows with a_junc. If even the minimum
+     * axis acceleration would produce v_junc >= v_cap, skip the full sqrt path.
+     * v_junc = sqrt(a * jd * s / (1-s)), s = sin(theta/2) = sqrt((1-cos_theta)/2).
+     * v_junc >= v_cap  <=>  s >= R/(1+R), R = v_cap^2/(a*jd)
+     *                  <=>  (1-cos_theta) >= 2*t^2, t = R/(1+R). */
+    double a_min = min_d(s->accel_x, s->accel_y);
+    double jd = s->junction_dev;
+    if (a_min > 0.0 && jd > 0.0) {
+        double R = (v_cap * v_cap) / (a_min * jd);
+        double t = R / (1.0 + R);
+        if ((1.0 - cos_theta) >= 2.0 * t * t) return v_cap;
+    }
+
     /* Bisector unit vector pointing toward inside of turn */
     double bx = ux2 - ux1;
     double by = uy2 - uy1;
@@ -64,7 +77,7 @@ static double calc_junction_speed(const GrblSettings *s,
     double sin_half_theta = sqrt(0.5 * (1.0 - cos_theta));
     double denom = (1.0 - sin_half_theta);
     if (denom <= 1e-12) return 0.0;
-    double v_junc = sqrt((a_junc * s->junction_dev * sin_half_theta) / denom);
+    double v_junc = sqrt((a_junc * jd * sin_half_theta) / denom);
 
     return min_d(v_junc, v_cap);
 }
