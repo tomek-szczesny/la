@@ -133,33 +133,37 @@ static double ramp_penalty_time(double L, double v_start, double v_end, double v
     return max_d(0.0, t_actual - t_ideal);
 }
 
-double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line *next) {
+LineMotion grbl_line_motion(const GrblSettings *s, const Line *l) {
+    LineMotion m;
+    m.x0 = (double)l->x0; m.y0 = (double)l->y0;
+    m.x1 = (double)l->x1; m.y1 = (double)l->y1;
+    m.dx = m.x1 - m.x0;
+    m.dy = m.y1 - m.y0;
+    m.len = hypot(m.dx, m.dy);
+    double v_lim = 0.0, a_lim = 0.0;
+    get_vector_limits(s, m.dx, m.dy, m.len, &v_lim, &a_lim);
+    m.a_lim = a_lim;
+    m.v_cut = min_d(fmax(0.0, (double)l->f) / 60.0, v_lim);
+    return m;
+}
+
+double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, const LineMotion *next) {
     if (!next) return 0.0;
     /* First line in a group: assume it starts at nominal speed (no transition cost). */
     if (!prev) return 0.0;
 
-    /* 1. Incoming cut vector & limits */
-    double dx1 = (double)prev->x1 - (double)prev->x0;
-    double dy1 = (double)prev->y1 - (double)prev->y0;
-    double L1 = hypot(dx1, dy1);
-    double v1_lim, a1_lim;
-    get_vector_limits(s, dx1, dy1, L1, &v1_lim, &a1_lim);
-    double v_cut1 = min_d(fmax(0.0, (double)prev->f) / 60.0, v1_lim);
+    double dx1 = prev->dx, dy1 = prev->dy, L1 = prev->len;
+    double v_cut1 = prev->v_cut, a1_lim = prev->a_lim;
 
     /* 2. G0 rapid vector & limits */
-    double dxg = (double)next->x0 - (double)prev->x1;
-    double dyg = (double)next->y0 - (double)prev->y1;
+    double dxg = next->x0 - prev->x1;
+    double dyg = next->y0 - prev->y1;
     double Lg = hypot(dxg, dyg);
     double vg_max, ag_max;
     get_vector_limits(s, dxg, dyg, Lg, &vg_max, &ag_max);
 
-    /* 3. Outgoing cut vector & limits */
-    double dx2 = (double)next->x1 - (double)next->x0;
-    double dy2 = (double)next->y1 - (double)next->y0;
-    double L2 = hypot(dx2, dy2);
-    double v2_lim, a2_lim;
-    get_vector_limits(s, dx2, dy2, L2, &v2_lim, &a2_lim);
-    double v_cut2 = min_d(fmax(0.0, (double)next->f) / 60.0, v2_lim);
+    double dx2 = next->dx, dy2 = next->dy, L2 = next->len;
+    double v_cut2 = next->v_cut, a2_lim = next->a_lim;
 
     /* Handle zero-length G0 jump (connected segments) */
     if (Lg <= 1e-12) {
@@ -175,12 +179,12 @@ double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line 
     /* Junction 1: End of Cut 1 -> Start of G0 */
     double v_j1 = (L1 > 1e-12)
         ? calc_junction_speed(s, dx1 / L1, dy1 / L1, uxg, uyg, v_cut1, vg_max)
-        : 0.0; /* no previous cut motion direction; start G0 from standstill */
+        : 0.0;
 
     /* Junction 2: End of G0 -> Start of Cut 2 */
     double v_j2 = (L2 > 1e-12)
         ? calc_junction_speed(s, uxg, uyg, dx2 / L2, dy2 / L2, vg_max, v_cut2)
-        : 0.0; /* no next cut motion direction; end G0 at standstill */
+        : 0.0;
 
     /* Sum: Decel penalty on Cut 1 + G0 travel time + Accel penalty on Cut 2 */
     double t_decel_cut1 = ramp_penalty_time(L1, v_cut1, v_j1, v_cut1, a1_lim);
@@ -188,4 +192,12 @@ double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line 
     double t_accel_cut2 = ramp_penalty_time(L2, v_j2, v_cut2, v_cut2, a2_lim);
 
     return t_decel_cut1 + t_g0 + t_accel_cut2;
+}
+
+double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line *next) {
+    if (!next) return 0.0;
+    if (!prev) return 0.0;
+    LineMotion pm = grbl_line_motion(s, prev);
+    LineMotion nm = grbl_line_motion(s, next);
+    return grbl_transition_time_m(s, &pm, &nm);
 }

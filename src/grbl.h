@@ -13,6 +13,15 @@ typedef struct {
 
 GrblSettings grbl_defaults(void);
 
+typedef struct {
+    double x0, y0, x1, y1;
+    double dx, dy, len;
+    double v_cut;  /* min(feed/60, v_lim) mm/s */
+    double a_lim;  /* axis-limited accel along vector mm/s^2 */
+} LineMotion;
+
+LineMotion grbl_line_motion(const GrblSettings *s, const Line *l);
+
 /*
  * Transition time (seconds) for: finish cut A, rapid G0 to start of cut B, start
  * cut B. Includes decel penalty on A and accel penalty on B (Gemini/GRBL model).
@@ -21,5 +30,6 @@ GrblSettings grbl_defaults(void);
  * If prev is NULL, this is the first line in a group: cost is 0 (nominal speed).
  */
 double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line *next);
+double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, const LineMotion *next);
 
 #endif

@@ -138,6 +138,23 @@ static void optimize_group(Group *g, Progress *progress) {
         return;
     }
 
+    /* Precompute motion data for both directions. */
+    LineMotion *fwd = (LineMotion *)malloc((size_t)n * sizeof(LineMotion));
+    LineMotion *revm = (LineMotion *)malloc((size_t)n * sizeof(LineMotion));
+    if (!fwd || !revm) {
+        free(fwd); free(revm); free(visited); free(order); free(rev);
+        for (int i = 0; i < n; i++) { g->order[i] = g->indices[i]; g->rev[i] = 0; }
+        g->cost = group_cost(g);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        const Line *l = &g_items[g->indices[i]].line;
+        Line lf = directed_line(l, 0);
+        Line lr = directed_line(l, 1);
+        fwd[i] = grbl_line_motion(&g_settings, &lf);
+        revm[i] = grbl_line_motion(&g_settings, &lr);
+    }
+
     /* Single start: line/config whose entry point is closest to (0,0). */
     int best_i = 0;
     int best_rev = 0;
@@ -156,7 +173,7 @@ static void optimize_group(Group *g, Progress *progress) {
     rev[out_n] = (unsigned char)best_rev;
     out_n++;
 
-    Line prev = directed_line(&g_items[g->indices[best_i]].line, best_rev);
+    LineMotion prev_motion = best_rev ? revm[best_i] : fwd[best_i];
     double total = 0.0;
 
     for (int iter = 1; iter < n; iter++) {
@@ -171,30 +188,26 @@ static void optimize_group(Group *g, Progress *progress) {
             if (visited[j]) continue;
             if (timeout) break;
 
-            const Line *cand = &g_items[g->indices[j]].line;
-
             /* forward */
             {
                 /* Cheap lower bound: G0 time >= max(|dx|/vx_max, |dy|/vy_max).
                  * This is the axis-limited cruise-time bound for the rapid move
                  * (ignores accel/junction and cut penalties, which can only add). */
-                double dxg = (double)cand->x0 - (double)prev.x1;
-                double dyg = (double)cand->y0 - (double)prev.y1;
+                double dxg = fwd[j].x0 - prev_motion.x1;
+                double dyg = fwd[j].y0 - prev_motion.y1;
                 double lb = fmax(fabs(dxg) / g_vx_max, fabs(dyg) / g_vy_max);
                 if (lb < best_t) {
-                    Line cur = directed_line(cand, 0);
-                    double t = grbl_transition_time(&g_settings, &prev, &cur);
+                    double t = grbl_transition_time_m(&g_settings, &prev_motion, &fwd[j]);
                     if (t < best_t) { best_t = t; best_next = j; best_next_rev = 0; if (t <= 0.0) break; }
                 }
             }
             /* reverse */
             {
-                double dxg = (double)cand->x1 - (double)prev.x1;
-                double dyg = (double)cand->y1 - (double)prev.y1;
+                double dxg = revm[j].x0 - prev_motion.x1;
+                double dyg = revm[j].y0 - prev_motion.y1;
                 double lb = fmax(fabs(dxg) / g_vx_max, fabs(dyg) / g_vy_max);
                 if (lb < best_t) {
-                    Line cur = directed_line(cand, 1);
-                    double t = grbl_transition_time(&g_settings, &prev, &cur);
+                    double t = grbl_transition_time_m(&g_settings, &prev_motion, &revm[j]);
                     if (t < best_t) { best_t = t; best_next = j; best_next_rev = 1; if (t <= 0.0) break; }
                 }
             }
@@ -209,7 +222,7 @@ static void optimize_group(Group *g, Progress *progress) {
         order[out_n] = g->indices[best_next];
         rev[out_n] = (unsigned char)best_next_rev;
         out_n++;
-        prev = directed_line(&g_items[g->indices[best_next]].line, best_next_rev);
+        prev_motion = best_next_rev ? revm[best_next] : fwd[best_next];
         total += best_t;
     }
 
@@ -230,6 +243,8 @@ static void optimize_group(Group *g, Progress *progress) {
     g->cost = group_cost(g);
     (void)total;
 
+    free(fwd);
+    free(revm);
     free(visited);
     free(order);
     free(rev);
