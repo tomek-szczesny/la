@@ -80,8 +80,8 @@ $(BINDIR)/la_g2pdf: $(call obj, la_g2pdf gcode line plot util)
 $(BINDIR)/la_g2svg: $(call obj, la_g2svg gcode line plot util)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -lcairo -o $@
 
-$(BINDIR)/la_opt: $(call obj, la_opt gcode line chains)
-	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
+$(BINDIR)/la_opt: $(call obj, la_opt gcode line grbl util)
+	$(CC) $(CFLAGS) $^ $(LDFLAGS) -pthread -o $@
 
 $(BINDIR)/la_panel: $(call obj, la_panel gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@

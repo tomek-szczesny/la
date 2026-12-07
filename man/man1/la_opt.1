@@ -3,7 +3,7 @@
 .Os
 .Sh NAME
 .Nm la_opt
-.Nd reorder cuts to reduce travel time
+.Nd reorder cuts to reduce transition time
 .Sh SYNOPSIS
 .Nm
 .Sh DESCRIPTION
@@ -11,6 +11,21 @@
 reads G-code from standard input and writes a reordered copy to standard output.
 It tries to change the order of cuts so the laser spends less time moving
 between them.
+.Pp
+Cuts are grouped by strength (power divided by feed rate, with 1% tolerance).
+Lighter groups are emitted first and stronger cuts last.
+Each group is reordered separately to minimize estimated transition time.
+.Pp
+Transition time is estimated with a GRBL motion model using the default
+machine limits ($11 junction deviation, $110/$111 max rates, $120/$121
+acceleration). The estimate includes rapid-move travel and slowdown/speedup
+penalties at direction changes.
+.Pp
+The optimizer can be interrupted with
+.Dv SIGINT
+or
+.Dv SIGTERM ;
+it then returns the best valid result found so far.
 .Sh EXAMPLES
 .Dl la_opt < job.gcode > faster.gcode
 .Sh SEE ALSO
