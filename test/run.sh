@@ -15,8 +15,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 strip=$here/../src/bin/la_strip
 dedup=$here/../src/bin/la_dedup
 svg2g=$here/../src/bin/la_svg2g
+opt=$here/../src/bin/la_opt
 
-for tool in "$strip" "$dedup" "$svg2g"; do
+for tool in "$strip" "$dedup" "$svg2g" "$opt"; do
     if [ ! -x "$tool" ]; then
         echo "error: $tool not found, run make in src/ first" >&2
         exit 1
@@ -76,6 +77,29 @@ for input in "$here"/svg2g/*.svg; do
     else
         printf '  FAIL  svg2g/%s\n' "$name"
         diff -u "$expect" "$actual" | sed 's/^/          /' | head -40
+        fail=$((fail + 1))
+    fi
+done
+
+for input in "$here"/opt/*.gcode; do
+    [ -f "$input" ] || continue
+    name=$(basename "$input" .gcode)
+    expect=$here/opt/$name.expect
+
+    if [ ! -f "$expect" ]; then
+        printf '  FAIL  %-26s (no .expect file)\n' "$name"
+        fail=$((fail + 1))
+        continue
+    fi
+
+    "$opt" < "$input" > "$actual" 2>/dev/null
+
+    if cmp -s "$expect" "$actual"; then
+        printf '  PASS  opt/%s\n' "$name"
+        pass=$((pass + 1))
+    else
+        printf '  FAIL  opt/%s\n' "$name"
+        diff -u "$expect" "$actual" | sed 's/^/          /'
         fail=$((fail + 1))
     fi
 done

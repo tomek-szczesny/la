@@ -208,6 +208,10 @@ void Algorithm_1(Solution *sol) {
                 sol->configs = result.configs;
                 sol->count = result.count;
                 fprintf(stderr, "[la_opt] Fast travel distance: %.2f\n", solution_cost(&result));
+            } else {
+                /* Candidate was not better; discard its buffers. */
+                free(result.chains);
+                free(result.configs);
             }
         }
     }
