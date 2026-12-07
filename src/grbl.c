@@ -137,7 +137,14 @@ LineMotion grbl_line_motion(const GrblSettings *s, const Line *l) {
     m.x1 = (double)l->x1; m.y1 = (double)l->y1;
     m.dx = m.x1 - m.x0;
     m.dy = m.y1 - m.y0;
-    m.len = hypot(m.dx, m.dy);
+    m.len = sqrt(m.dx * m.dx + m.dy * m.dy);
+    if (m.len > 1e-12) {
+        m.ux = m.dx / m.len;
+        m.uy = m.dy / m.len;
+    } else {
+        m.ux = 0.0;
+        m.uy = 0.0;
+    }
     double v_lim = 0.0, a_lim = 0.0;
     get_vector_limits(s, m.dx, m.dy, m.len, &v_lim, &a_lim);
     m.a_lim = a_lim;
@@ -150,23 +157,23 @@ double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, con
     /* First line in a group: assume it starts at nominal speed (no transition cost). */
     if (!prev) return 0.0;
 
-    double dx1 = prev->dx, dy1 = prev->dy, L1 = prev->len;
+    double L1 = prev->len;
     double v_cut1 = prev->v_cut, a1_lim = prev->a_lim;
 
     /* 2. G0 rapid vector & limits */
     double dxg = next->x0 - prev->x1;
     double dyg = next->y0 - prev->y1;
-    double Lg = hypot(dxg, dyg);
+    double Lg = sqrt(dxg * dxg + dyg * dyg);
     double vg_max, ag_max;
     get_vector_limits(s, dxg, dyg, Lg, &vg_max, &ag_max);
 
-    double dx2 = next->dx, dy2 = next->dy, L2 = next->len;
+    double L2 = next->len;
     double v_cut2 = next->v_cut, a2_lim = next->a_lim;
 
     /* Handle zero-length G0 jump (connected segments) */
     if (Lg <= 1e-12) {
         if (L1 <= 1e-12 || L2 <= 1e-12) return 0.0;
-        double v_j = calc_junction_speed(s, dx1 / L1, dy1 / L1, dx2 / L2, dy2 / L2, v_cut1, v_cut2);
+        double v_j = calc_junction_speed(s, prev->ux, prev->uy, next->ux, next->uy, v_cut1, v_cut2);
         return ramp_penalty_time(L1, v_cut1, v_j, v_cut1, a1_lim) +
                ramp_penalty_time(L2, v_j, v_cut2, v_cut2, a2_lim);
     }
@@ -176,12 +183,12 @@ double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, con
 
     /* Junction 1: End of Cut 1 -> Start of G0 */
     double v_j1 = (L1 > 1e-12)
-        ? calc_junction_speed(s, dx1 / L1, dy1 / L1, uxg, uyg, v_cut1, vg_max)
+        ? calc_junction_speed(s, prev->ux, prev->uy, uxg, uyg, v_cut1, vg_max)
         : 0.0;
 
     /* Junction 2: End of G0 -> Start of Cut 2 */
     double v_j2 = (L2 > 1e-12)
-        ? calc_junction_speed(s, uxg, uyg, dx2 / L2, dy2 / L2, vg_max, v_cut2)
+        ? calc_junction_speed(s, uxg, uyg, next->ux, next->uy, vg_max, v_cut2)
         : 0.0;
 
     /* Sum: Decel penalty on Cut 1 + G0 travel time + Accel penalty on Cut 2 */

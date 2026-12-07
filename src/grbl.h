@@ -16,6 +16,7 @@ GrblSettings grbl_defaults(void);
 typedef struct {
     double x0, y0, x1, y1;
     double dx, dy, len;
+    double ux, uy; /* unit direction (0,0 if zero-length) */
     double v_cut;  /* min(feed/60, v_lim) mm/s */
     double a_lim;  /* axis-limited accel along vector mm/s^2 */
 } LineMotion;
