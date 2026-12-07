@@ -158,6 +158,7 @@ void Algorithm_1(Solution *sol) {
             
             /* Greedily select nearest neighbor */
             for (int iter = 1; iter < ch_count; iter++) {
+                if (timeout) break;
                 float best_dist = 1e9f;
                 int best_chain = -1;
                 int best_config = -1;
@@ -165,6 +166,7 @@ void Algorithm_1(Solution *sol) {
                 Point current_exit = get_exit_point(lines, &chains[current_chain], current_config);
                 
                 for (int next_ch = 0; next_ch < ch_count; next_ch++) {
+                    if (timeout) break;
                     if (visited[next_ch]) continue;
                     
                     int next_configs = chains[next_ch].closed ? chains[next_ch].count : 2;
