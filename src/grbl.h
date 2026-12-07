@@ -32,5 +32,7 @@ LineMotion grbl_line_motion(const GrblSettings *s, const Line *l);
  */
 double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line *next);
 double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, const LineMotion *next);
+double grbl_transition_time_mg(const GrblSettings *s, const LineMotion *prev, const LineMotion *next,
+                               double dxg, double dyg);
 
 #endif

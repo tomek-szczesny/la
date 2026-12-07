@@ -152,7 +152,8 @@ LineMotion grbl_line_motion(const GrblSettings *s, const Line *l) {
     return m;
 }
 
-double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, const LineMotion *next) {
+double grbl_transition_time_mg(const GrblSettings *s, const LineMotion *prev, const LineMotion *next,
+                               double dxg, double dyg) {
     if (!next) return 0.0;
     /* First line in a group: assume it starts at nominal speed (no transition cost). */
     if (!prev) return 0.0;
@@ -161,8 +162,6 @@ double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, con
     double v_cut1 = prev->v_cut, a1_lim = prev->a_lim;
 
     /* 2. G0 rapid vector & limits */
-    double dxg = next->x0 - prev->x1;
-    double dyg = next->y0 - prev->y1;
     double Lg = sqrt(dxg * dxg + dyg * dyg);
     double vg_max, ag_max;
     get_vector_limits(s, dxg, dyg, Lg, &vg_max, &ag_max);
@@ -197,6 +196,14 @@ double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, con
     double t_accel_cut2 = ramp_penalty_time(L2, v_j2, v_cut2, v_cut2, a2_lim);
 
     return t_decel_cut1 + t_g0 + t_accel_cut2;
+}
+
+double grbl_transition_time_m(const GrblSettings *s, const LineMotion *prev, const LineMotion *next) {
+    if (!next) return 0.0;
+    if (!prev) return 0.0;
+    double dxg = next->x0 - prev->x1;
+    double dyg = next->y0 - prev->y1;
+    return grbl_transition_time_mg(s, prev, next, dxg, dyg);
 }
 
 double grbl_transition_time(const GrblSettings *s, const Line *prev, const Line *next) {

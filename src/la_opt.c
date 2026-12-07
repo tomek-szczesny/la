@@ -197,7 +197,7 @@ static void optimize_group(Group *g, Progress *progress) {
                 double dyg = fwd[j].y0 - prev_motion.y1;
                 double lb = fmax(fabs(dxg) / g_vx_max, fabs(dyg) / g_vy_max);
                 if (lb < best_t) {
-                    double t = grbl_transition_time_m(&g_settings, &prev_motion, &fwd[j]);
+                    double t = grbl_transition_time_mg(&g_settings, &prev_motion, &fwd[j], dxg, dyg);
                     if (t < best_t) { best_t = t; best_next = j; best_next_rev = 0; if (t <= 0.0) break; }
                 }
             }
@@ -207,7 +207,7 @@ static void optimize_group(Group *g, Progress *progress) {
                 double dyg = revm[j].y0 - prev_motion.y1;
                 double lb = fmax(fabs(dxg) / g_vx_max, fabs(dyg) / g_vy_max);
                 if (lb < best_t) {
-                    double t = grbl_transition_time_m(&g_settings, &prev_motion, &revm[j]);
+                    double t = grbl_transition_time_mg(&g_settings, &prev_motion, &revm[j], dxg, dyg);
                     if (t < best_t) { best_t = t; best_next = j; best_next_rev = 1; if (t <= 0.0) break; }
                 }
             }
