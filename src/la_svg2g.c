@@ -345,6 +345,34 @@ static void handle_line(xmlNodePtr node, Matrix transform) {
     add_line(x1, y1, x2, y2, transform);
 }
 
+static uint8_t sample_gray_bilinear(const GrayImage *img, double x, double y) {
+    /* Sample source image at floating-point pixel coordinates.
+     * Coordinates outside the image are treated as white. */
+    if (x < -0.5 || y < -0.5 || x > (double)img->width - 0.5 || y > (double)img->height - 0.5)
+        return 255;
+
+    int x0 = (int)floor(x);
+    int y0 = (int)floor(y);
+    int x1 = x0 + 1;
+    int y1 = y0 + 1;
+    double tx = x - x0;
+    double ty = y - y0;
+
+    double p00 = 255, p10 = 255, p01 = 255, p11 = 255;
+    if (x0 >= 0 && x0 < (int)img->width && y0 >= 0 && y0 < (int)img->height) p00 = img->pixels[y0 * img->width + x0];
+    if (x1 >= 0 && x1 < (int)img->width && y0 >= 0 && y0 < (int)img->height) p10 = img->pixels[y0 * img->width + x1];
+    if (x0 >= 0 && x0 < (int)img->width && y1 >= 0 && y1 < (int)img->height) p01 = img->pixels[y1 * img->width + x0];
+    if (x1 >= 0 && x1 < (int)img->width && y1 >= 0 && y1 < (int)img->height) p11 = img->pixels[y1 * img->width + x1];
+
+    double v = p00 * (1.0 - tx) * (1.0 - ty)
+             + p10 * tx * (1.0 - ty)
+             + p01 * (1.0 - tx) * ty
+             + p11 * tx * ty;
+    if (v < 0) v = 0;
+    if (v > 255) v = 255;
+    return (uint8_t)(v + 0.5);
+}
+
 static void handle_image(xmlNodePtr node, Matrix transform) {
     float x = getattrf(node, "x");
     float y = getattrf(node, "y");
@@ -380,57 +408,102 @@ static void handle_image(xmlNodePtr node, Matrix transform) {
     img = NULL;
     if (!gray) { fprintf(stderr, "[la_svg2g] Image: grayscale conversion failed\n"); return; }
 
-    /* Scale so each output pixel is approximately fill-pitch in output units.
-     * Compensate for transform scale so selected pitch is preserved. */
     float pitch = g_fill_pitch > 0.0f ? g_fill_pitch : 0.1f;
-    float scale_x = sqrtf(transform.a * transform.a + transform.b * transform.b);
-    float scale_y = sqrtf(transform.c * transform.c + transform.d * transform.d);
-    if (scale_x < 1e-6f) scale_x = 1.0f;
-    if (scale_y < 1e-6f) scale_y = 1.0f;
-    float step_x = pitch / scale_x;
-    float step_y = pitch / scale_y;
-    uint32_t out_w = (uint32_t)lroundf(w / step_x);
-    uint32_t out_h = (uint32_t)lroundf(h / step_y);
+
+    /* Build a final output-space bitmap before dithering.
+     *
+     * The SVG image may be rotated/scaled/skewed by arbitrary nested transforms
+     * (already composed into `transform`). We want engraving lines to stay
+     * horizontal in output coordinates and keep the requested pitch in output
+     * units, regardless of that transform.
+     *
+     * To do this, we rasterize in output space: for every output pixel center we
+     * inverse-map back to the image's local (x,y,w,h) rectangle, sample the
+     * source image there, then dither/emit the resulting output bitmap. This
+     * preserves the transformed image geometry exactly (it uses the composed
+     * affine transform both ways) and makes the scanline grid horizontal by
+     * construction. The emitted G-code lines are therefore already in output
+     * coordinates and must not be transformed again. */
+    double cx0, cy0, cx1, cy1, cx2, cy2, cx3, cy3;
+    matrix_apply(transform, x,     y,     &cx0, &cy0);
+    matrix_apply(transform, x + w, y,     &cx1, &cy1);
+    matrix_apply(transform, x + w, y + h, &cx2, &cy2);
+    matrix_apply(transform, x,     y + h, &cx3, &cy3);
+
+    double min_x = fmin(fmin(cx0, cx1), fmin(cx2, cx3));
+    double max_x = fmax(fmax(cx0, cx1), fmax(cx2, cx3));
+    double min_y = fmin(fmin(cy0, cy1), fmin(cy2, cy3));
+    double max_y = fmax(fmax(cy0, cy1), fmax(cy2, cy3));
+
+    uint32_t out_w = (uint32_t)ceil((max_x - min_x) / pitch);
+    uint32_t out_h = (uint32_t)ceil((max_y - min_y) / pitch);
     if (out_w < 1) out_w = 1;
     if (out_h < 1) out_h = 1;
-    if (grayimage_scale(gray, out_w, out_h) != 0) {
-        fprintf(stderr, "[la_svg2g] Image: scaling failed\n");
+
+    Matrix inv;
+    if (!matrix_invert(transform, &inv)) {
+        fprintf(stderr, "[la_svg2g] Image: singular transform, skipping\n");
         grayimage_free(gray);
         return;
     }
 
-    /* Convert to black/white using Floyd-Steinberg dithering. */
-    if (grayimage_dither_floyd_steinberg(gray, 2) != 0) {
+    GrayImage out = {0};
+    out.width = out_w;
+    out.height = out_h;
+    out.pixels = (uint8_t*)malloc((size_t)out_w * (size_t)out_h);
+    if (!out.pixels) {
+        fprintf(stderr, "[la_svg2g] Image: output buffer allocation failed\n");
+        grayimage_free(gray);
+        return;
+    }
+
+    /* Sample source image into output-space bitmap (inverse mapping). */
+    for (uint32_t row = 0; row < out_h; row++) {
+        double oy = min_y + ((double)row + 0.5) * (double)pitch;
+        for (uint32_t col = 0; col < out_w; col++) {
+            double ox = min_x + ((double)col + 0.5) * (double)pitch;
+            double lx, ly;
+            matrix_apply(inv, ox, oy, &lx, &ly);
+
+            /* Map local image coords to source pixel coords. */
+            double sx = ((lx - (double)x) / (double)w) * (double)src_w - 0.5;
+            double sy = ((ly - (double)y) / (double)h) * (double)src_h - 0.5;
+            out.pixels[row * out_w + col] = sample_gray_bilinear(gray, sx, sy);
+        }
+    }
+    grayimage_free(gray);
+
+    /* Dither the already-transformed output bitmap. */
+    if (grayimage_dither_floyd_steinberg(&out, 2) != 0) {
         fprintf(stderr, "[la_svg2g] Image: dithering failed\n");
-        grayimage_free(gray);
+        free(out.pixels);
         return;
     }
-
-    float px_w = w / (float)out_w;
-    float px_h = h / (float)out_h;
 
     cur_s = g_image_s;
     cur_f = g_image_f;
 
-    /* Emit horizontal runs of black pixels as G-code lines. */
+    /* Emit horizontal runs in output coordinates. No transform is applied:
+     * the bitmap is already in final output space. */
+    Matrix identity = matrix_identity();
     for (uint32_t row = 0; row < out_h; row++) {
-        float y0 = y + ((float)row + 0.5f) * px_h;
+        double y0 = min_y + ((double)row + 0.5) * (double)pitch;
         uint32_t col = 0;
         while (col < out_w) {
-            while (col < out_w && gray->pixels[row * out_w + col] >= 128) col++;
+            while (col < out_w && out.pixels[row * out_w + col] >= 128) col++;
             uint32_t start = col;
-            while (col < out_w && gray->pixels[row * out_w + col] < 128) col++;
+            while (col < out_w && out.pixels[row * out_w + col] < 128) col++;
             if (col > start) {
-                float x0 = x + (float)start * px_w;
-                float x1 = x + (float)col * px_w;
-                add_line(x0, y0, x1, y0, transform);
+                double x0l = min_x + (double)start * (double)pitch;
+                double x1l = min_x + (double)col * (double)pitch;
+                add_line((float)x0l, (float)y0, (float)x1l, (float)y0, identity);
             }
         }
     }
 
-    fprintf(stderr, "[la_svg2g] Image rasterized: %ux%u px -> %ux%u px (pitch %.3fmm), %u emitted lines so far\n",
+    fprintf(stderr, "[la_svg2g] Image rasterized: %ux%u px -> %ux%u px output (pitch %.3fmm), %u emitted lines so far\n",
             src_w, src_h, out_w, out_h, pitch, (unsigned)lines_count);
-    grayimage_free(gray);
+    free(out.pixels);
 }
 static int node_is_shape(const char *name) {
     return strcmp(name, "rect") == 0 || strcmp(name, "circle") == 0 || strcmp(name, "ellipse") == 0 ||

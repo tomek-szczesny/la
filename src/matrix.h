@@ -78,5 +78,25 @@ static inline Matrix transform_matrix(double a, double b, double c, double d, do
     return (Matrix){a, b, c, d, e, f};
 }
 
+// Apply matrix to a point
+static inline void matrix_apply(Matrix m, double x, double y, double *ox, double *oy) {
+    *ox = m.a * x + m.c * y + m.e;
+    *oy = m.b * x + m.d * y + m.f;
+}
+
+// Invert affine matrix. Returns 0 when matrix is singular.
+static inline int matrix_invert(Matrix m, Matrix *inv) {
+    double det = m.a * m.d - m.b * m.c;
+    if (fabs(det) < 1e-12) return 0;
+    double id = 1.0 / det;
+    inv->a =  m.d * id;
+    inv->b = -m.b * id;
+    inv->c = -m.c * id;
+    inv->d =  m.a * id;
+    inv->e = (m.c * m.f - m.d * m.e) * id;
+    inv->f = (m.b * m.e - m.a * m.f) * id;
+    return 1;
+}
+
 #endif
 
