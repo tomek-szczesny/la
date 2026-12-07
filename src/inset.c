@@ -181,25 +181,36 @@ static double inpolyset_abs_area(const InPolySet *s) {
     return total;
 }
 
-static void inset_polygon_set_once(const InPolySet *in, float delta_mm, int join_type, double miter_limit, InPolySet *out) {
-    if (!in || !out || in->count == 0) return;
-    /* Build c2 paths */
+void inset_polygon_set_rings(const InPolySet *in, float step_mm, int join_type, double miter_limit, InPolySet *out) {
+    if (!in || !out || in->count == 0 || step_mm <= 0.0f) return;
+
+    /* Convert original geometry once. We offset the original shape by cumulative
+     * distances (-step, -2*step, ...) instead of offsetting each previous ring.
+     * This avoids accumulating polygon/quantization/join artifacts across rings
+     * and keeps inner rings faithful to the source shape. It also means the
+     * inward/outward direction only needs to be determined once. */
     c2_path64 *paths = (c2_path64 *)calloc((size_t)in->count, sizeof(c2_path64));
     if (!paths) return;
+    int has_path = 0;
     for (int i = 0; i < in->count; i++) {
         const InPoly *p = &in->items[i];
-        if (!p || p->count < 3) { paths[i].pts=NULL; paths[i].count=0; continue; }
+        if (!p || p->count < 3) { paths[i].pts = NULL; paths[i].count = 0; continue; }
         paths[i].pts = (c2_pt64 *)malloc((size_t)p->count * sizeof(c2_pt64));
         if (!paths[i].pts) { paths[i].count = 0; continue; }
         paths[i].count = p->count;
+        has_path = 1;
         for (int j = 0; j < p->count; j++) {
             paths[i].pts[j].x = (int64_t)inset_units(p->pts[j].x);
             paths[i].pts[j].y = (int64_t)inset_units(p->pts[j].y);
         }
     }
+    if (!has_path) {
+        for (int i = 0; i < in->count; i++) free(paths[i].pts);
+        free(paths);
+        return;
+    }
 
-    int want_inward = (delta_mm < 0.0f) ? 1 : 0;
-    long long step_units = inset_units((float)fabs((double)delta_mm));
+    long long step_units = inset_units(step_mm);
     if (step_units <= 0) {
         for (int i = 0; i < in->count; i++) free(paths[i].pts);
         free(paths);
@@ -209,80 +220,53 @@ static void inset_polygon_set_once(const InPolySet *in, float delta_mm, int join
     double in_abs = inpolyset_abs_area(in);
     InBBox orig_bb; bbox_init(&orig_bb); bbox_add_set(&orig_bb, in);
 
-    /* Bbox-first direction selection (foolproof against miter-spike outsets). */
-    long long delta_units = want_inward ? step_units : -step_units;
-    c2_paths64 res = c2_offset_paths(paths, in->count, delta_units, join_type, miter_limit);
-    if (!c2_result_acceptable(&res, &orig_bb, in_abs, want_inward)) {
-        c2_paths64_free(&res);
-        res = c2_offset_paths(paths, in->count, -delta_units, join_type, miter_limit);
-        if (want_inward && !c2_result_acceptable(&res, &orig_bb, in_abs, want_inward)) {
-            c2_paths64_free(&res);
+    /* Determine inward direction once using a single-step probe. */
+    long long inward_sign = 1; /* +step_units first, as before */
+    c2_paths64 probe = c2_offset_paths(paths, in->count, step_units, join_type, miter_limit);
+    if (!c2_result_acceptable(&probe, &orig_bb, in_abs, 1)) {
+        c2_paths64_free(&probe);
+        probe = c2_offset_paths(paths, in->count, -step_units, join_type, miter_limit);
+        if (!c2_result_acceptable(&probe, &orig_bb, in_abs, 1)) {
+            c2_paths64_free(&probe);
             for (int i = 0; i < in->count; i++) free(paths[i].pts);
             free(paths);
             return;
         }
+        inward_sign = -1;
+    }
+
+    /* Emit the probe (k==1) result, then continue with larger cumulative offsets. */
+    c2_paths64 res = probe;
+    for (int k = 1; k < 100000; k++) {
+        if (k > 1) {
+            res = c2_offset_paths(paths, in->count, inward_sign * step_units * (long long)k, join_type, miter_limit);
+        }
+
+        if (!res.count) { c2_paths64_free(&res); break; }
+
+        double res_area = c2_paths_abs_area(&res);
+        InBBox bb; bbox_init(&bb); bbox_add_c2(&bb, &res);
+        if (res_area > in_abs * INSET_AREA_GROW || !bbox_within(&bb, &orig_bb, INSET_BBOX_EPS_MM)) {
+            c2_paths64_free(&res);
+            break;
+        }
+
+        int added = 0;
+        for (int i = 0; i < res.count; i++) {
+            InPoly p = inpoly_from_c2(&res.items[i]);
+            if (p.count >= 3 && fabs(inpoly_area(&p)) >= INSET_MIN_AREA_MM2) {
+                InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, &p);
+                if (!bbox_within(&pb, &orig_bb, INSET_BBOX_EPS_MM)) { inpoly_free(&p); continue; }
+                inpolyset_push(out, p);
+                added++;
+            } else {
+                inpoly_free(&p);
+            }
+        }
+        c2_paths64_free(&res);
+        if (!added) break;
     }
 
     for (int i = 0; i < in->count; i++) free(paths[i].pts);
     free(paths);
-
-    for (int i = 0; i < res.count; i++) {
-        InPoly p = inpoly_from_c2(&res.items[i]);
-        if (p.count >= 3 && fabs(inpoly_area(&p)) >= INSET_MIN_AREA_MM2) {
-            if (want_inward) {
-                InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, &p);
-                if (!bbox_within(&pb, &orig_bb, INSET_BBOX_EPS_MM)) { inpoly_free(&p); continue; }
-            }
-            inpolyset_push(out, p);
-        } else {
-            inpoly_free(&p);
-        }
-    }
-    c2_paths64_free(&res);
-}
-
-
-void inset_polygon_set_rings(const InPolySet *in, float step_mm, int join_type, double miter_limit, InPolySet *out) {
-    if (!in || !out || in->count == 0 || step_mm <= 0.0f) return;
-
-    InBBox orig_bb; bbox_init(&orig_bb); bbox_add_set(&orig_bb, in);
-
-    /* Copy input as current set */
-    InPolySet cur;
-    inpolyset_init(&cur);
-    for (int i = 0; i < in->count; i++) {
-        const InPoly *src = &in->items[i];
-        if (!src || src->count < 3) continue;
-        InPoly copy; inpoly_init(&copy);
-        for (int k = 0; k < src->count; k++) inpoly_push(&copy, src->pts[k].x, src->pts[k].y);
-        inpolyset_push(&cur, copy);
-    }
-    if (cur.count == 0) { inpolyset_free(&cur); return; }
-
-    for (int iter = 0; iter < 100000 && cur.count > 0; iter++) {
-        InPolySet next;
-        inpolyset_init(&next);
-        inset_polygon_set_once(&cur, -step_mm, join_type, miter_limit, &next);
-
-        if (next.count == 0) { inpolyset_free(&next); break; }
-
-        /* append to output and keep as next current */
-        InPolySet next2;
-        inpolyset_init(&next2);
-        for (int j = 0; j < next.count; j++) {
-            InPoly *p = &next.items[j];
-            if (p->count < 3 || fabs(inpoly_area(p)) < INSET_MIN_AREA_MM2) continue;
-            /* foolproof guard: never emit a ring outside the original shape bbox */
-            InBBox pb; bbox_init(&pb); bbox_add_poly(&pb, p);
-            if (!bbox_within(&pb, &orig_bb, INSET_BBOX_EPS_MM)) continue;
-            InPoly c1, c2; inpoly_init(&c1); inpoly_init(&c2);
-            for (int k = 0; k < p->count; k++) { inpoly_push(&c1, p->pts[k].x, p->pts[k].y); inpoly_push(&c2, p->pts[k].x, p->pts[k].y); }
-            inpolyset_push(out, c1);
-            inpolyset_push(&next2, c2);
-        }
-        inpolyset_free(&next);
-        inpolyset_free(&cur);
-        cur = next2;
-    }
-    inpolyset_free(&cur);
 }
