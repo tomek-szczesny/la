@@ -25,6 +25,17 @@ Line *lines = NULL;
 static float cur_s = 100.0f;
 static float cur_f = 100.0f;
 
+/* Power/feed settings */
+static float g_engrave_s = 100.0f;
+static float g_engrave_f = 100.0f;
+static float g_cut_s = 100.0f;
+static float g_cut_f = 100.0f;
+static float g_fill_s = 100.0f;
+static float g_fill_f = 100.0f;
+static float g_fill_pitch = 0.1f;
+static float g_image_s = 100.0f;
+static float g_image_f = 100.0f;
+
 /* Capture state for fill polygons */
 static int capture_mode = 0; /* 0=emit, 1=emit+capture, 2=capture only */
 static InPolySet capture_polys;
@@ -335,36 +346,90 @@ static void handle_line(xmlNodePtr node, Matrix transform) {
 }
 
 static void handle_image(xmlNodePtr node, Matrix transform) {
-    (void)transform;
-    uint32_t width, height, x = 0, y = 0;
-    width  = (uint32_t)getattrf(node, "width");
-    height = (uint32_t)getattrf(node, "height");
-    x      = (uint32_t)getattrf(node, "x");
-    y      = (uint32_t)getattrf(node, "y");
+    float x = getattrf(node, "x");
+    float y = getattrf(node, "y");
+    float w = getattrf(node, "width");
+    float h = getattrf(node, "height");
+    if (w <= 0.0f || h <= 0.0f) {
+        fprintf(stderr, "[la_svg2g] Image: missing/invalid width/height, skipping\n");
+        return;
+    }
 
     xmlChar *href = xmlGetProp(node, BAD_CAST "href");
-    if (!href) { fprintf(stderr, "Image: missing href\n"); return; }
+    if (!href) href = xmlGetProp(node, BAD_CAST "xlink:href");
+    if (!href) { fprintf(stderr, "[la_svg2g] Image: missing href\n"); return; }
     const char *prefix = "data:image/png;base64,";
     if (strncmp((char*)href, prefix, strlen(prefix)) != 0) {
-        fprintf(stderr, "Image: unsupported format (expected data:image/png;base64,)\n");
+        fprintf(stderr, "[la_svg2g] Image: unsupported href (expected data:image/png;base64,)\n");
         xmlFree(href);
         return;
     }
+
     gsize decoded_len;
     guchar *png_data = g_base64_decode((char*)href + strlen(prefix), &decoded_len);
     xmlFree(href);
-    if (!png_data) { fprintf(stderr, "Image: base64 decode failed\n"); return; }
+    if (!png_data) { fprintf(stderr, "[la_svg2g] Image: base64 decode failed\n"); return; }
     RGBAImage *img = png_parse(png_data, decoded_len);
     g_free(png_data);
-    if (!img) { fprintf(stderr, "Image: PNG parse failed\n"); return; }
-    fprintf(stderr, "Image loaded: SVG dims=%ux%u at (%u,%u), PNG dims=%ux%u px, pixels=%u\n",
-            width, height, x, y, img->width, img->height, img->width * img->height);
+    if (!img) { fprintf(stderr, "[la_svg2g] Image: PNG parse failed\n"); return; }
+
+    uint32_t src_w = img->width;
+    uint32_t src_h = img->height;
     GrayImage *gray = rgba_to_gray(img);
     rgbaimage_free(img);
-    if (!gray) { fprintf(stderr, "[handle_image]: grayscale conversion failed\n"); return; }
-    grayimage_stretch_contrast(gray, 0.01);
-    grayimage_dither_floyd_steinberg(gray, 3);
-    if (grayimage_export_pgm(gray) != 0) { fprintf(stderr, "Image: export failed\n"); }
+    img = NULL;
+    if (!gray) { fprintf(stderr, "[la_svg2g] Image: grayscale conversion failed\n"); return; }
+
+    /* Scale so each output pixel is approximately fill-pitch in output units.
+     * Compensate for transform scale so selected pitch is preserved. */
+    float pitch = g_fill_pitch > 0.0f ? g_fill_pitch : 0.1f;
+    float scale_x = sqrtf(transform.a * transform.a + transform.b * transform.b);
+    float scale_y = sqrtf(transform.c * transform.c + transform.d * transform.d);
+    if (scale_x < 1e-6f) scale_x = 1.0f;
+    if (scale_y < 1e-6f) scale_y = 1.0f;
+    float step_x = pitch / scale_x;
+    float step_y = pitch / scale_y;
+    uint32_t out_w = (uint32_t)lroundf(w / step_x);
+    uint32_t out_h = (uint32_t)lroundf(h / step_y);
+    if (out_w < 1) out_w = 1;
+    if (out_h < 1) out_h = 1;
+    if (grayimage_scale(gray, out_w, out_h) != 0) {
+        fprintf(stderr, "[la_svg2g] Image: scaling failed\n");
+        grayimage_free(gray);
+        return;
+    }
+
+    /* Convert to black/white using Floyd-Steinberg dithering. */
+    if (grayimage_dither_floyd_steinberg(gray, 2) != 0) {
+        fprintf(stderr, "[la_svg2g] Image: dithering failed\n");
+        grayimage_free(gray);
+        return;
+    }
+
+    float px_w = w / (float)out_w;
+    float px_h = h / (float)out_h;
+
+    cur_s = g_image_s;
+    cur_f = g_image_f;
+
+    /* Emit horizontal runs of black pixels as G-code lines. */
+    for (uint32_t row = 0; row < out_h; row++) {
+        float y0 = y + ((float)row + 0.5f) * px_h;
+        uint32_t col = 0;
+        while (col < out_w) {
+            while (col < out_w && gray->pixels[row * out_w + col] >= 128) col++;
+            uint32_t start = col;
+            while (col < out_w && gray->pixels[row * out_w + col] < 128) col++;
+            if (col > start) {
+                float x0 = x + (float)start * px_w;
+                float x1 = x + (float)col * px_w;
+                add_line(x0, y0, x1, y0, transform);
+            }
+        }
+    }
+
+    fprintf(stderr, "[la_svg2g] Image rasterized: %ux%u px -> %ux%u px (pitch %.3fmm), %u emitted lines so far\n",
+            src_w, src_h, out_w, out_h, pitch, (unsigned)lines_count);
     grayimage_free(gray);
 }
 static int node_is_shape(const char *name) {
@@ -452,13 +517,6 @@ static void emit_polyline_as_lines(const InPoly *poly, float s, float f) {
     }
 }
 
-static float g_engrave_s = 100.0f;
-static float g_engrave_f = 100.0f;
-static float g_cut_s = 100.0f;
-static float g_cut_f = 100.0f;
-static float g_fill_s = 100.0f;
-static float g_fill_f = 100.0f;
-static float g_fill_pitch = 0.1f;
 
 /* Fill offset settings (Clipper2). join_type 0 = miter (see clipper2_wrap.h). */
 #define FILL_JOIN_MITER 0
@@ -589,7 +647,7 @@ static void walk_tree(xmlNodePtr node, Matrix transform) {
 static void parse_svg(void) {
     lines = malloc(lines_cap * sizeof(Line));
 
-    xmlDocPtr doc = xmlParseFile("-"); /* stdin */
+    xmlDocPtr doc = xmlReadFile("-", NULL, XML_PARSE_HUGE); /* stdin, allow large embedded images */
     if (!doc) {
         fprintf(stderr, "[la_svg2g] Failed to parse SVG\n");
         return;
@@ -611,7 +669,9 @@ static void usage(const char *prog) {
         "  --cut-f <feed>    Cut (red stroke) feed rate (default: -f)\n"
         "  --fill-s <power>  Fill laser power (default: -s)\n"
         "  --fill-f <feed>   Fill feed rate (default: -f)\n"
-        "  --fill-pitch <mm> Fill contour inset pitch in mm (default: 0.1)\n",
+        "  --image-s <power> Raster image laser power (default: --fill-s)\n"
+        "  --image-f <feed>  Raster image feed rate (default: --fill-f)\n"
+        "  --fill-pitch <mm> Fill/raster line pitch in mm (default: 0.1)\n",
         prog);
 }
 
@@ -623,6 +683,8 @@ int main(int argc, char *argv[]) {
     g_fill_s = parse_float_arg(argc, argv, "--fill-s", g_engrave_s);
     g_fill_f = parse_float_arg(argc, argv, "--fill-f", g_engrave_f);
     g_fill_pitch = parse_float_arg(argc, argv, "--fill-pitch", 0.1f);
+    g_image_s = parse_float_arg(argc, argv, "--image-s", g_fill_s);
+    g_image_f = parse_float_arg(argc, argv, "--image-f", g_fill_f);
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -631,8 +693,8 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    fprintf(stderr, "[la_svg2g] Engrave S=%.2f F=%.2f | Cut S=%.2f F=%.2f | Fill S=%.2f F=%.2f pitch=%.3fmm\n",
-            g_engrave_s, g_engrave_f, g_cut_s, g_cut_f, g_fill_s, g_fill_f, g_fill_pitch);
+    fprintf(stderr, "[la_svg2g] Engrave S=%.2f F=%.2f | Cut S=%.2f F=%.2f | Fill S=%.2f F=%.2f | Image S=%.2f F=%.2f | pitch=%.3fmm\n",
+            g_engrave_s, g_engrave_f, g_cut_s, g_cut_f, g_fill_s, g_fill_f, g_image_s, g_image_f, g_fill_pitch);
 
     parse_svg();
     fprintf(stderr, "[la_svg2g] Parsed %d cut lines from the input SVG file.\n", lines_count);

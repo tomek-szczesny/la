@@ -12,6 +12,8 @@
 .Op Fl \-cut-f Ar feed
 .Op Fl \-fill-s Ar power
 .Op Fl \-fill-f Ar feed
+.Op Fl \-image-s Ar power
+.Op Fl \-image-f Ar feed
 .Op Fl \-fill-pitch Ar mm
 .Sh DESCRIPTION
 .Nm
@@ -27,6 +29,11 @@ A shape drawn with any other visible outline is engraved along that outline.
 .It
 A filled shape is engraved inside by tracing smaller and smaller copies of its
 shape, moving inward, until the inside is covered.
+.It
+An embedded PNG image is engraved as horizontal lines.
+The image is converted to black and white dots and drawn at the selected line
+spacing, so it keeps the chosen density even when the image is resized or
+rotated in the drawing.
 .El
 .Pp
 Options:
@@ -53,9 +60,17 @@ Defaults to the value of
 Speed for fills.
 Defaults to the value of
 .Fl f .
+.It Fl \-image-s Ar power
+Laser power for embedded images.
+Defaults to the value of
+.Fl \-fill-s .
+.It Fl \-image-f Ar feed
+Speed for embedded images.
+Defaults to the value of
+.Fl \-fill-f .
 .It Fl \-fill-pitch Ar mm
-How far apart the fill lines are, in millimeters.
-Smaller values make a denser fill but take longer.
+How far apart fill and image lines are, in millimeters.
+Smaller values make a denser result but take longer.
 Default: 0.1.
 .El
 .Sh HOW SHAPES ARE HANDLED
@@ -84,6 +99,9 @@ Convert a drawing to G-code using the defaults:
 Cut red lines at full power and engrave/fill the rest more gently:
 .Pp
 .Dl la_svg2g -s 30 -f 2000 --cut-s 100 --cut-f 400 --fill-pitch 0.2 < drawing.svg > job.gcode
+.Pp
+Only PNG images embedded directly in the SVG are supported.
+Linked image files and other image formats are skipped.
 .Sh SEE ALSO
 .Xr la_g2pdf 1 ,
 .Xr la_opt 1 ,

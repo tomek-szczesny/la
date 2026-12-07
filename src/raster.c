@@ -160,38 +160,5 @@ int grayimage_dither_floyd_steinberg(GrayImage *img, int levels) {
     return 0;
 }
 
-static int compare_uint8(const void *a, const void *b) {
-    return (int)*(uint8_t*)a - (int)*(uint8_t*)b;
-}
-
-int grayimage_stretch_contrast(GrayImage *img, float clip) {
-    if (!img || clip < 0.0f || clip > 0.5f) return -1;
-
-    uint32_t total = img->width * img->height;
-    uint8_t *sorted = malloc(total);
-    if (!sorted) return -1;
-
-    memcpy(sorted, img->pixels, total);
-    qsort(sorted, total, sizeof(uint8_t), compare_uint8);
-
-    uint32_t idx_dark = (uint32_t)(total * clip);
-    uint32_t idx_bright = (uint32_t)(total * (1.0f - clip));
-
-    uint8_t level_dark = sorted[idx_dark];
-    uint8_t level_bright = sorted[idx_bright];
-
-    free(sorted);
-
-    if (level_dark == level_bright) return 0;  // No contrast
-
-    float scale = 255.0f / (level_bright - level_dark);
-    for (uint32_t i = 0; i < total; i++) {
-        float val = (img->pixels[i] - level_dark) * scale;
-        val = fmaxf(0.0f, fminf(255.0f, val));
-        img->pixels[i] = (uint8_t)(val + 0.5f);
-    }
-
-    return 0;
-}
 
 

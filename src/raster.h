@@ -39,9 +39,6 @@ int grayimage_export_pgm(const GrayImage *img);
 // Modifies image in place. Returns 0 on success, -1 on failure
 int grayimage_dither_floyd_steinberg(GrayImage *img, int levels);
 
-// Contrast stretch grayimage by percentile clipping (0.0-0.5)
-// Returns 0 on success, -1 on failure
-int grayimage_stretch_contrast(GrayImage *img, float clip);
 
 #endif
 
