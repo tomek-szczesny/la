@@ -289,7 +289,7 @@ int main(void) {
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
 
-    g_settings = grbl_defaults();
+    grbl_load_settings(&g_settings);
     g_vx_max = g_settings.max_rate_x / 60.0;
     g_vy_max = g_settings.max_rate_y / 60.0;
 

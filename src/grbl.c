@@ -1,19 +1,114 @@
 #include "grbl.h"
 
+#include <ctype.h>
+#include <errno.h>
 #include <float.h>
+#include <limits.h>
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 static inline double min_d(double a, double b) { return (a < b) ? a : b; }
 static inline double max_d(double a, double b) { return (a > b) ? a : b; }
 
-GrblSettings grbl_defaults(void) {
-    GrblSettings s;
-    s.junction_dev = 0.010;   /* $11 */
-    s.max_rate_x = 10000.0;   /* $110 mm/min */
-    s.max_rate_y = 10000.0;   /* $111 mm/min */
-    s.accel_x = 500.0;        /* $120 mm/s^2 */
-    s.accel_y = 500.0;        /* $121 mm/s^2 */
-    return s;
+static void grbl_settings_recompute(GrblSettings *s) {
+    double rx = s->x_res;
+    double ry = s->y_res;
+    double m = 0.0;
+    if (rx > 0.0) m = rx;
+    if (ry > 0.0 && (m <= 0.0 || ry < m)) m = ry;
+    if (m > 0.0) s->step_size = 1.0 / m;
+}
+
+static int grbl_parse_setting_line(const char *line, int *key_out, double *val_out) {
+    const char *p = line;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p != '$') return 0;
+    p++;
+    if (!isdigit((unsigned char)*p)) return 0;
+    errno = 0;
+    char *end = NULL;
+    long key = strtol(p, &end, 10);
+    if (errno != 0 || end == p) return 0;
+    p = end;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p != '=') return 0;
+    p++;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '\0' || *p == '\r' || *p == '\n') return 0;
+    errno = 0;
+    end = NULL;
+    double val = strtod(p, &end);
+    if (end == p) return 0;
+    /* Allow trailing whitespace / CR / LF / other junk (UART artifacts, comments). */
+    (void)errno;
+    *key_out = (int)key;
+    *val_out = val;
+    return 1;
+}
+
+static void grbl_settings_apply(GrblSettings *s, int key, double val) {
+    switch (key) {
+    case 11:  if (val > 0.0) s->junction_dev = val; break;
+    case 30:  if (val > 0.0) s->max_pwm = val; break;
+    case 100: if (val > 0.0) s->x_res = val; break;
+    case 101: if (val > 0.0) s->y_res = val; break;
+    case 110: if (val > 0.0) s->max_rate_x = val; break;
+    case 111: if (val > 0.0) s->max_rate_y = val; break;
+    case 120: if (val > 0.0) s->accel_x = val; break;
+    case 121: if (val > 0.0) s->accel_y = val; break;
+    case 130: if (val > 0.0) s->max_travel_x = val; break;
+    case 131: if (val > 0.0) s->max_travel_y = val; break;
+    default: break; /* unknown key: ignore */
+    }
+}
+
+int grbl_settings_load_file(GrblSettings *s, const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return -1;
+
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        int key = 0;
+        double val = 0.0;
+        if (grbl_parse_setting_line(line, &key, &val)) {
+            grbl_settings_apply(s, key, val);
+        }
+        /* else ignore invalid/unrecognized line */
+    }
+    fclose(f);
+    grbl_settings_recompute(s);
+    return 0;
+}
+
+void grbl_load_settings(GrblSettings *s) {
+    *s = GRBL_SETTINGS_DEFAULT;
+
+    const char *home = getenv("HOME");
+    if (home && home[0] != '\0') {
+        char path[PATH_MAX];
+        int n = snprintf(path, sizeof(path), "%s/.config/la/grbl_settings", home);
+        if (n > 0 && (size_t)n < sizeof(path)) {
+            if (grbl_settings_load_file(s, path) == 0) return;
+        }
+    }
+
+    (void)grbl_settings_load_file(s, "/etc/la/grbl_settings");
+}
+
+const GrblSettings *grbl_get_settings(void) {
+    static int loaded = 0;
+    static GrblSettings cached;
+    if (!loaded) {
+        grbl_load_settings(&cached);
+        loaded = 1;
+    }
+    return &cached;
 }
 
 /* Compute axis-limited max velocity (mm/s) and acceleration (mm/s^2) along a vector. */

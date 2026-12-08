@@ -95,7 +95,7 @@ $(BINDIR)/la_rot: $(call obj, la_rot gcode line util)
 $(BINDIR)/la_strip: $(call obj, la_strip gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
-$(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line svg_transform svg_path util png_parser raster inset) $(CLIPPER2_WRAP_OBJS)
+$(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line grbl svg_transform svg_path util png_parser raster inset) $(CLIPPER2_WRAP_OBJS)
 	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -lxml2 -lglib-2.0 -lpng -o $@
 
 # Tests

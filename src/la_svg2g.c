@@ -13,8 +13,9 @@
 #include "svg_path.h"
 #include "util.h"
 #include "inset.h"
+#include "grbl.h"
 
-float max_error = 0.01f;
+float max_error = 0.01f; /* default overwritten from GRBL settings in main() */
 
 /* Lines array */
 int lines_cap = 100;
@@ -749,6 +750,8 @@ static void usage(const char *prog) {
 }
 
 int main(int argc, char *argv[]) {
+    max_error = (float)grbl_step_size();
+
     g_engrave_s = parse_float_arg(argc, argv, "-s", 100.0f);
     g_engrave_f = parse_float_arg(argc, argv, "-f", 100.0f);
     g_cut_s = parse_float_arg(argc, argv, "--cut-s", g_engrave_s);
