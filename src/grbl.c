@@ -92,13 +92,13 @@ void grbl_load_settings(GrblSettings *s) {
     const char *home = getenv("HOME");
     if (home && home[0] != '\0') {
         char path[PATH_MAX];
-        int n = snprintf(path, sizeof(path), "%s/.config/la/grbl_settings", home);
+        int n = snprintf(path, sizeof(path), "%s/.config/la-tools/grbl_settings", home);
         if (n > 0 && (size_t)n < sizeof(path)) {
             if (grbl_settings_load_file(s, path) == 0) return;
         }
     }
 
-    (void)grbl_settings_load_file(s, "/etc/la/grbl_settings");
+    (void)grbl_settings_load_file(s, "/etc/la-tools/grbl_settings");
 }
 
 const GrblSettings *grbl_get_settings(void) {

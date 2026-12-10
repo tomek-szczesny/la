@@ -40,8 +40,8 @@ typedef struct {
  * -1 if file could not be opened. Invalid/unrecognized lines are ignored. */
 int grbl_settings_load_file(GrblSettings *s, const char *path);
 
-/* Initialize defaults, then overlay from ~/.config/la/grbl_settings or
- * /etc/la/grbl_settings (first found). Missing files fall back to defaults. */
+/* Initialize defaults, then overlay from ~/.config/la-tools/grbl_settings or
+ * /etc/la-tools/grbl_settings (first found). Missing files fall back to defaults. */
 void grbl_load_settings(GrblSettings *s);
 
 /* Cached settings (lazy-loaded once on first call). */
