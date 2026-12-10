@@ -20,16 +20,17 @@ PREFIX = /usr/local
 BINPREFIX = $(PREFIX)/bin
 MANDIR = $(PREFIX)/share/man
 MAN1DIR = $(MANDIR)/man1
+LA_CONFIGDIR ?= /etc/la-tools
 
 # Helper function to add object directory prefix
 obj = $(addprefix $(OBJDIR)/, $(1:=.o))
 
 # Executables (files starting with la_)
-EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_panel la_pos la_rot la_strip la_svg2g
+EXECS = la_bounds la_dedup la_dup la_g2pdf la_g2svg la_opt la_panel la_pos la_rot la_strip la_svg2g la_wrap
 EXEC_TARGETS = $(addprefix $(BINDIR)/, $(EXECS))
 
 # Phony targets
-.PHONY: all clean install uninstall install-man uninstall-man test
+.PHONY: all clean install uninstall install-man uninstall-man install-settings test
 
 # Default target
 all: $(EXEC_TARGETS)
@@ -95,6 +96,9 @@ $(BINDIR)/la_rot: $(call obj, la_rot gcode line util)
 $(BINDIR)/la_strip: $(call obj, la_strip gcode line)
 	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
 
+$(BINDIR)/la_wrap: $(call obj, la_wrap gcode line)
+	$(CC) $(CFLAGS) $^ $(LDFLAGS) -o $@
+
 $(BINDIR)/la_svg2g: $(call obj, la_svg2g gcode line grbl svg_transform svg_path util png_parser raster inset) $(CLIPPER2_WRAP_OBJS)
 	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -lxml2 -lglib-2.0 -lpng -o $@
 
@@ -103,7 +107,7 @@ test: $(EXEC_TARGETS)
 	@sh ../test/run.sh
 
 # Installation
-install: $(EXEC_TARGETS) install-man
+install: $(EXEC_TARGETS) install-man install-settings
 	@mkdir -p $(BINPREFIX)
 	@for exec in $(EXEC_TARGETS); do \
 		install -m 755 $$exec $(BINPREFIX)/$$(basename $$exec); \
@@ -116,6 +120,19 @@ install-man:
 		[ -f "$$page" ] || continue; \
 		install -m 644 "$$page" $(MAN1DIR)/$$(basename $$page); \
 		echo "Installed man page $$(basename $$page)"; \
+	done
+
+install-settings:
+	@mkdir -p $(LA_CONFIGDIR)
+	@for conf in ../settings/la_wrap_template; do \
+		[ -f "$$conf" ] || continue; \
+		name=$$(basename $$conf); \
+		if [ -e "$(LA_CONFIGDIR)/$$name" ]; then \
+			echo "Keeping existing $(LA_CONFIGDIR)/$$name"; \
+		else \
+			install -m 644 "$$conf" $(LA_CONFIGDIR)/$$name; \
+			echo "Installed settings $$name"; \
+		fi; \
 	done
 
 # Uninstallation

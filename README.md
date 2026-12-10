@@ -10,7 +10,7 @@ Pure command line interface allows for full design automation and maximum effici
 
 All la commands accepting G-Code parse it, ignoring content that is not G-Code or is not supported by the parser. Only codes G0, G1, G90 and G91 are currently supported as input, as this is a complete set of commands describing the actual content of the job. The G-Code output is always expressed in abolute coordinates (G90). 
 
-The final G-Code file for laser cutters often requires additional G-Codes at the beginning and/or end of the job file. Those are to be added by the user after processing with la tools. See `examples/process.sh` for an example working with Creality Falkon cutters. This example can be easily adapted to other machines by examining their example gcode files.
+The final G-Code file for laser cutters often requires additional G-Codes at the beginning and/or end of the job file. `la_wrap` can add them from a `la_wrap_template` file. See `example/process.sh` and `settings/la_wrap_template` for a Creality Falcon/GRBL-oriented example. The template can be adapted to other machines by examining their example gcode files.
 
 ## Commands
 
@@ -25,3 +25,4 @@ The final G-Code file for laser cutters often requires additional G-Codes at the
 | la_svg2g              | -s [num]<br/>-f [num]<br/>--cut-s [num]<br/>--cut-f [num]<br/>--fill-s [num]<br/>--fill-f [num]<br/>--image-s [num]<br/>--image-f [num]<br/>--fill-pitch [mm] | Converts SVG data into G-Code. `-s/-f` set engrave border power/speed (default 100). Red/near-red strokes are cut (`--cut-s/--cut-f`, default `-s/-f`). Filled shapes get contour-inset fills at `--fill-pitch` mm (default 0.1) using `--fill-s/--fill-f` (default `-s/-f`); visible strokes are drawn, fill-only shapes emit no outline. Embedded PNG images are rasterized as B/W horizontal fill lines (Floyd-Steinberg) using `--image-s/--image-f` (default `--fill-s/--fill-f`) and `--fill-pitch`. |
 | la_g2svg<br/>la_g2pdf | -a<br/>-g [num]<br/>-i<br/>-c<br/>-f | Plots G-Code in SVG or PDF format. -a enables XY axes plot. -g enables grid plot and sets its step size. -c color-codes the cut order from magenta to cyan. -f adds dashed lines representing G0 fast moves. |
 | la_opt                | none                                 | Reorders cuts to reduce transition time between them (GRBL motion model, including junction slowdowns). Groups lines by S/F strength (1% tolerance) and optimizes each group separately, engraving/light first and decisive cuts last. |
+| la_wrap               | none                                 | Wraps G-Code in a template (`la_wrap_template`) that provides the standard header/footer. Replaces `{{body}}` and bounds placeholders (`{{x0}}`, `{{y0}}`, `{{x1}}`, `{{y1}}`). |

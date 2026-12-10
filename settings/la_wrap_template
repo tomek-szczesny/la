@@ -1,0 +1,20 @@
+; Processed with LA tools
+; GRBL device profile, absolute coords
+; Bounds: X{{x0}} Y{{y0}} to X{{x1}} Y{{y1}}
+G00         ; Rapid Travel
+G17         ; XY plane
+G40         ; Cancel Cutter compensation (?)
+G21         ; Set units to mm
+G54         ; Work Offset
+G90         ; Absolute positioning
+M4
+M8
+{{body}}
+G90
+M9
+G1S0
+M5
+G90
+G0 X0 Y390
+M2
+

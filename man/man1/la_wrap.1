@@ -1,0 +1,69 @@
+.Dd December 10, 2026
+.Dt LA_WRAP 1
+.Os
+.Sh NAME
+.Nm la_wrap
+.Nd wrap G-code in a template with standard header and footer
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+.Nm
+reads G-code from standard input and writes a complete job file to standard
+output.
+It reads a template, computes the job bounding box, replaces placeholders, and
+emits the result.
+.Pp
+The template file is named
+.Pa la_wrap_template .
+The first readable file is used, searched in this order:
+.Bl -enum
+.It
+.Pa ./la_wrap_template
+.It
+.Pa ./la-tools/la_wrap_template
+.It
+.Pa $HOME/.config/la-tools/la_wrap_template
+.It
+.Pa /etc/la-tools/la_wrap_template
+.El
+.Pp
+The following placeholders are replaced in the template:
+.Bl -tag -width "{{body}}"
+.It Cm {{body}}
+The input G-code, parsed and re-exported in normalized form.
+.It Cm {{x0}} , {{y0}} , {{x1}} , {{y1}}
+Bounding box coordinates formatted as
+.Li %.2f .
+.El
+.Pp
+If no template is found,
+.Nm
+prints a warning to standard error and exits with a non-zero status without
+writing to standard output.
+If the selected template contains no
+.Cm {{body}}
+placeholder,
+.Nm
+prints a warning to standard error but still processes the template and writes
+the output.
+.Pp
+Machine-specific commands such as the final parking move belong in the template.
+.Sh FILES
+.Bl -tag -width Pa
+.It Pa ./la_wrap_template
+Project-local template.
+.It Pa ./la-tools/la_wrap_template
+Project-local template in a
+.Pa la-tools/
+subdirectory.
+.It Pa ~/.config/la-tools/la_wrap_template
+User template.
+.It Pa /etc/la-tools/la_wrap_template
+System default template.
+.El
+.Sh EXAMPLES
+.Dl la_opt < job.gcode | la_wrap > job.ready.gcode
+.Sh SEE ALSO
+.Xr la_bounds 1 ,
+.Xr la_opt 1 ,
+.Xr la_strip 1

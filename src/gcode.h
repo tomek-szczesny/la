@@ -16,6 +16,7 @@ typedef struct {
 
 gcode_token gcode_get_token(void);
 Line* parse_gcode_file(int *out_count);
+void export_gcode_f(FILE *out, Line *lines, int count);
 void export_gcode(Line *lines, int count);
 
 #endif

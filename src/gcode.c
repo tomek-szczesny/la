@@ -227,7 +227,7 @@ static int same_place(float ax, float ay, float bx, float by) {
     return strcmp(a, b) == 0;
 }
 
-void export_gcode(Line *lines, int count) {
+void export_gcode_f(FILE *out, Line *lines, int count) {
     float last_s = -1, last_f = -1;
     // Where the machine is, per the last coordinates we printed.
     float cx = 0.0f, cy = 0.0f;
@@ -236,29 +236,33 @@ void export_gcode(Line *lines, int count) {
     for (int i = 0; i < count; i++) {
         // Check if we need a G0 move
         if (!placed || !same_place(cx, cy, lines[i].x0, lines[i].y0)) {
-            printf("G0 X%.2f Y%.2f\n", lines[i].x0, lines[i].y0);
+            fprintf(out, "G0 X%.2f Y%.2f\n", lines[i].x0, lines[i].y0);
         }
 
         // Always print G1 with X1, Y1
-        printf("G1 X%.2f Y%.2f", lines[i].x1, lines[i].y1);
+        fprintf(out, "G1 X%.2f Y%.2f", lines[i].x1, lines[i].y1);
 
         // Add S if different from last
         if (lines[i].s != last_s) {
-            printf(" S%.2f", lines[i].s);
+            fprintf(out, " S%.2f", lines[i].s);
             last_s = lines[i].s;
         }
 
         // Add F if different from last
         if (lines[i].f != last_f) {
-            printf(" F%.0f", lines[i].f);
+            fprintf(out, " F%.0f", lines[i].f);
             last_f = lines[i].f;
         }
 
-        printf("\n");
+        fprintf(out, "\n");
 
         cx = lines[i].x1;
         cy = lines[i].y1;
         placed = 1;
     }
+}
+
+void export_gcode(Line *lines, int count) {
+    export_gcode_f(stdout, lines, count);
 }
 
